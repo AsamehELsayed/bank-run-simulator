@@ -5,7 +5,7 @@
 | ID | Name | Status | Plan | Learning notes | Updated |
 |----|------|--------|------|----------------|---------|
 | M0 | Foundation | done | [M0-plan](M0-plan.md) | [M0 notes](../learning/M0.md) | 2026-12-09 |
-| M1 | Core ledger + withdrawals | todo | | | |
+| M1 | Core ledger + withdrawals | done | [M1-plan](M1-plan.md) | [M1 notes](../learning/M1.md) | 2026-12-09 |
 | M2 | Balance sheet + Treasury | todo | | | |
 | M3 | Scenario engine | todo | | | |
 | M4 | Angular dashboard | todo | | | |

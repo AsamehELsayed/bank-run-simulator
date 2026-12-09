@@ -5,11 +5,26 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:${POSTGRES_PORT:5433}/bankrun}
     username: ${DB_USERNAME:bankrun}
     password: ${DB_PASSWORD:bankrun}
+    hikari:
+      connection-init-sql: "SET lock_timeout = '5s'"
   flyway:
     locations: classpath:db/migration
   threads:
     virtual:
       enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: false
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
 management:
   endpoints:
     web:

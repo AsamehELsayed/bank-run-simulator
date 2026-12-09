@@ -212,7 +212,7 @@ p_withdraw(i,t) = base_rate
 | # | Milestone | الحالة |
 |---|---|---|
 | M0 | Foundation | ✅ done |
-| M1 | Core ledger + withdrawals (concurrency-safe) | ⬜ next |
+| M1 | Core ledger + withdrawals (concurrency-safe) | ✅ done |
 | M2 | Bank balance sheet + Treasury / liquidity waterfall | ⬜ |
 | M3 | Scenario engine (virtual clock + customer behaviour) | ⬜ |
 | M4 | Angular live dashboard | ⬜ |
