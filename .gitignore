@@ -1,0 +1,25 @@
+# Java / Maven
+target/
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+coverage/
+
+# IDE
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets and local config
+.env*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json

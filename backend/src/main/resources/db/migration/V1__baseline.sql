@@ -1,0 +1,1 @@
+-- V1 baseline: intentionally empty. Schema starts in M1 (ledger).
