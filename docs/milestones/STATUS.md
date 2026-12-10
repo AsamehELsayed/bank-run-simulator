@@ -6,7 +6,7 @@
 |----|------|--------|------|----------------|---------|
 | M0 | Foundation | done | [M0-plan](M0-plan.md) | [M0 notes](../learning/M0.md) | 2026-12-09 |
 | M1 | Core ledger + withdrawals | done | [M1-plan](M1-plan.md) | [M1 notes](../learning/M1.md) | 2026-12-09 |
-| M2 | Balance sheet + Treasury | todo | | | |
+| M2 | Balance sheet + Treasury | done | [M2-plan](M2-plan.md) | [M2 notes](../learning/M2.md) | 2026-12-10 |
 | M3 | Scenario engine | todo | | | |
 | M4 | Angular dashboard | todo | | | |
 | M5 | Load test + optimisation + observability | todo | | | |

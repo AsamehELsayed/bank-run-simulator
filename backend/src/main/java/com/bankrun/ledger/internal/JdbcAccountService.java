@@ -68,6 +68,17 @@ class JdbcAccountService implements AccountService {
 
     @Override
     @Transactional
+    public long openBankAccount(long bankId, AccountType type) {
+        if (type == AccountType.CUSTOMER_DEPOSIT || type == AccountType.CASH_RESERVE || type == AccountType.EQUITY) {
+            throw new InvalidEntryException("not a treasury bank-level account type: " + type);
+        }
+        String currency = banks.findCurrency(bankId)
+                .orElseThrow(() -> new InvalidEntryException("bank not found: " + bankId));
+        return createAccount(bankId, type, null, currency);
+    }
+
+    @Override
+    @Transactional
     public PostedEntry deposit(long customerAccountId, Money amount, String idempotencyKey) {
         if (amount == null || !amount.isPositive()) {
             throw new InvalidEntryException("deposit amount must be positive");

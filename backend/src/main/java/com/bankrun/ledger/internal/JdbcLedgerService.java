@@ -4,6 +4,9 @@ import com.bankrun.common.CurrencyMismatchException;
 import com.bankrun.common.Money;
 import com.bankrun.ledger.AccountBalance;
 import com.bankrun.ledger.AccountNotFoundException;
+import com.bankrun.ledger.AccountType;
+import com.bankrun.ledger.BalanceSheet;
+import com.bankrun.ledger.DepositExposure;
 import com.bankrun.ledger.DuplicateIdempotencyKeyException;
 import com.bankrun.ledger.InsufficientFundsException;
 import com.bankrun.ledger.InvalidEntryException;
@@ -15,10 +18,12 @@ import com.bankrun.ledger.ReconciliationReport;
 import com.bankrun.ledger.internal.persistence.AccountRepository;
 import com.bankrun.ledger.internal.persistence.BalanceRepository;
 import com.bankrun.ledger.internal.persistence.BalanceRow;
+import com.bankrun.ledger.internal.persistence.BankRepository;
 import com.bankrun.ledger.internal.persistence.JournalRepository;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Currency;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,8 +46,11 @@ class JdbcLedgerService implements LedgerService {
     private final BalanceRepository balances;
     private final AccountRepository accounts;
     private final JournalRepository journal;
+    private final BankRepository banks;
 
-    JdbcLedgerService(BalanceRepository balances, AccountRepository accounts, JournalRepository journal) {
+    JdbcLedgerService(BalanceRepository balances, AccountRepository accounts, JournalRepository journal,
+                      BankRepository banks) {
+        this.banks = banks;
         this.balances = balances;
         this.accounts = accounts;
         this.journal = journal;
@@ -144,6 +152,32 @@ class JdbcLedgerService implements LedgerService {
         long trial = journal.trialBalance(bankId);
         List<Long> drifted = journal.findDriftedAccountIds(bankId);
         return new ReconciliationReport(bankId, trial, unbalanced, drifted);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BalanceSheet balanceSheet(long bankId) {
+        Currency currency = currencyOf(bankId);
+        Map<AccountType, Money> totals = new EnumMap<>(AccountType.class);
+        balances.sumByType(bankId).forEach((type, sum) -> totals.put(type, new Money(sum, currency)));
+        return new BalanceSheet(bankId, currency, totals);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DepositExposure depositExposure(long bankId, Money insuranceCap) {
+        Currency currency = currencyOf(bankId);
+        if (insuranceCap == null || insuranceCap.isNegative() || !insuranceCap.currency().equals(currency)) {
+            throw new InvalidEntryException("insurance cap must be non-negative and in " + currency);
+        }
+        BalanceRepository.DepositTotals t = balances.depositTotals(bankId, insuranceCap.amountMinor());
+        return new DepositExposure(bankId, insuranceCap, new Money(t.total(), currency),
+                new Money(t.insured(), currency), new Money(t.uninsured(), currency), t.accounts());
+    }
+
+    private Currency currencyOf(long bankId) {
+        return Currency.getInstance(banks.findCurrency(bankId)
+                .orElseThrow(() -> new InvalidEntryException("bank not found: " + bankId)));
     }
 
     /** Ascending-id locked rows; every requested id must exist. */

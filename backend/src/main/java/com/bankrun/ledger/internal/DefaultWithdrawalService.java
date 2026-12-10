@@ -12,6 +12,8 @@ import com.bankrun.ledger.EntryKind;
 import com.bankrun.ledger.IdempotencyKeyReusedException;
 import com.bankrun.ledger.InsufficientLiquidityException;
 import com.bankrun.ledger.LedgerService;
+import com.bankrun.ledger.LiquidityPort;
+import com.bankrun.ledger.LiquidityResult;
 import com.bankrun.ledger.NewEntry;
 import com.bankrun.ledger.NewPosting;
 import com.bankrun.ledger.PostedEntry;
@@ -25,9 +27,11 @@ import com.bankrun.ledger.internal.persistence.AccountRow;
 import com.bankrun.ledger.internal.persistence.WithdrawalRequestRepository;
 import com.bankrun.ledger.internal.persistence.WithdrawalRequestRow;
 import java.util.Currency;
-import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -50,22 +54,32 @@ import org.springframework.transaction.support.TransactionTemplate;
 class DefaultWithdrawalService implements WithdrawalService {
 
     private static final String JOURNAL_KEY_PREFIX = "withdrawal:";
+    /**
+     * Namespace of the journal keys derived for the liquidity waterfall ({@code "waterfall:" + clientKey + step}).
+     * Client keys reach the journal only behind {@code withdrawal:}, {@code deposit:} or {@code capital:}, so no
+     * client key can produce a key starting with {@code waterfall:}; the step suffix (":l1", ":cb", ...) holds no
+     * further colon, so the (clientKey, step) pair is recoverable from the last colon: distinct pairs never collide.
+     */
+    static final String WATERFALL_KEY_PREFIX = "waterfall:";
 
     private final LedgerService ledger;
     private final AccountService accountService;
     private final AccountRepository accounts;
     private final WithdrawalRequestRepository requests;
     private final ApplicationEventPublisher events;
+    private final ObjectProvider<LiquidityPort> liquidityPort;
     private final TransactionTemplate tx;
 
     DefaultWithdrawalService(LedgerService ledger, AccountService accountService, AccountRepository accounts,
                              WithdrawalRequestRepository requests, ApplicationEventPublisher events,
+                             ObjectProvider<LiquidityPort> liquidityPort,
                              PlatformTransactionManager transactionManager) {
         this.ledger = ledger;
         this.accountService = accountService;
         this.accounts = accounts;
         this.requests = requests;
         this.events = events;
+        this.liquidityPort = liquidityPort;
         this.tx = new TransactionTemplate(transactionManager);
         this.tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
@@ -106,7 +120,13 @@ class DefaultWithdrawalService implements WithdrawalService {
         }
         long reserveId = accountService.cashReserveOf(account.bankId());
 
-        Map<Long, AccountBalance> locked = ledger.lockBalances(List.of(account.id(), reserveId));
+        LiquidityPort port = liquidityPort.getIfAvailable(() -> NoLiquidityPort.INSTANCE);
+        // one lock statement (ORDER BY account_id FOR UPDATE) over customer, reserve and the port's bank accounts
+        Set<Long> lockIds = new LinkedHashSet<>();
+        lockIds.add(account.id());
+        lockIds.add(reserveId);
+        lockIds.addAll(port.withdrawalLockSet(account.bankId()));
+        Map<Long, AccountBalance> locked = ledger.lockBalances(lockIds);
 
         // another transaction may have committed the same key while we waited for the lock
         Optional<WithdrawalRequestRow> raced = requests.findByKey(key);
@@ -114,28 +134,60 @@ class DefaultWithdrawalService implements WithdrawalService {
             return replayOrReject(raced.get(), command);
         }
 
+        if (port.isFailed(account.bankId())) {
+            return rejected(account, amount, key, RejectReason.BANK_FAILED);
+        }
+
         Money customerBalance = locked.get(account.id()).balance();
         Money reserveBalance = locked.get(reserveId).balance();
         switch (WithdrawalDecision.decide(customerBalance, reserveBalance, amount)) {
             case REJECT_INSUFFICIENT_FUNDS -> {
-                return toResult(requests.insertRejected(account.id(), amount.amountMinor(), account.currency(), key,
-                        RejectReason.INSUFFICIENT_FUNDS), false);
+                return rejected(account, amount, key, RejectReason.INSUFFICIENT_FUNDS);
             }
-            case LIQUIDITY_SHORTFALL -> throw new InsufficientLiquidityException(account.bankId(), account.id());
+            case LIQUIDITY_SHORTFALL -> {
+                Money shortfall = amount.minus(reserveBalance);
+                LiquidityResult raised = port.raiseCash(account.bankId(), shortfall, WATERFALL_KEY_PREFIX + key,
+                        command.requestedBy());
+                switch (raised) {
+                    case UNSUPPORTED -> throw new InsufficientLiquidityException(account.bankId(), account.id());
+                    case BANK_FAILED -> {
+                        return rejected(account, amount, key, RejectReason.BANK_FAILED);
+                    }
+                    case RAISED -> {
+                        Money reserveAfter = ledger.balanceOf(reserveId).balance();
+                        if (!reserveAfter.isGreaterThanOrEqualTo(amount)) {
+                            throw new IllegalStateException("liquidity port reported RAISED but the reserve of bank "
+                                    + account.bankId() + " is still below the withdrawal amount");
+                        }
+                        return settle(account, reserveId, command);
+                    }
+                }
+                throw new IllegalStateException("unreachable");
+            }
             case APPROVE -> {
-                PostedEntry entry = ledger.post(NewEntry.of(account.bankId(), EntryKind.WITHDRAWAL,
-                        JOURNAL_KEY_PREFIX + key, command.requestedBy(),
-                        new NewPosting(account.id(), amount),
-                        new NewPosting(reserveId, amount.negate())));
-                Money customerAfter = entry.balancesAfter().get(account.id());
-                WithdrawalRequestRow row = requests.insertSettled(account.id(), amount.amountMinor(),
-                        account.currency(), key, entry.entryId(), customerAfter.amountMinor());
-                events.publishEvent(new WithdrawalSettled(row.id(), account.bankId(), account.id(), entry.entryId(),
-                        amount.amountMinor(), account.currency(), row.settledAt()));
-                return toResult(row, false);
+                return settle(account, reserveId, command);
             }
         }
         throw new IllegalStateException("unreachable");
+    }
+
+    private WithdrawalResult rejected(AccountRow account, Money amount, String key, RejectReason reason) {
+        return toResult(requests.insertRejected(account.id(), amount.amountMinor(), account.currency(), key, reason),
+                false);
+    }
+
+    private WithdrawalResult settle(AccountRow account, long reserveId, WithdrawalCommand command) {
+        Money amount = command.amount();
+        PostedEntry entry = ledger.post(NewEntry.of(account.bankId(), EntryKind.WITHDRAWAL,
+                JOURNAL_KEY_PREFIX + command.idempotencyKey(), command.requestedBy(),
+                new NewPosting(account.id(), amount),
+                new NewPosting(reserveId, amount.negate())));
+        Money customerAfter = entry.balancesAfter().get(account.id());
+        WithdrawalRequestRow row = requests.insertSettled(account.id(), amount.amountMinor(),
+                account.currency(), command.idempotencyKey(), entry.entryId(), customerAfter.amountMinor());
+        events.publishEvent(new WithdrawalSettled(row.id(), account.bankId(), account.id(), entry.entryId(),
+                amount.amountMinor(), account.currency(), row.settledAt()));
+        return toResult(row, false);
     }
 
     private WithdrawalResult replayOrReject(WithdrawalRequestRow row, WithdrawalCommand command) {

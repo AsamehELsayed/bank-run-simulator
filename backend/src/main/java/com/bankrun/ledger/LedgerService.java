@@ -1,5 +1,6 @@
 package com.bankrun.ledger;
 
+import com.bankrun.common.Money;
 import java.util.Collection;
 import java.util.Map;
 
@@ -23,4 +24,12 @@ public interface LedgerService {
     AccountBalance balanceOf(long accountId);
 
     ReconciliationReport reconcile(long bankId);
+
+    /** readOnly; joins the caller's tx. SUM of natural balances per account type for the bank. */
+    BalanceSheet balanceSheet(long bankId);
+
+    /**
+     * readOnly. Per CUSTOMER_DEPOSIT account: insured = LEAST(balance, cap), uninsured = GREATEST(balance - cap, 0).
+     */
+    DepositExposure depositExposure(long bankId, Money insuranceCap);
 }

@@ -12,7 +12,8 @@ public enum AccountType {
     LOANS(1, false),
     CB_BORROWING(-1, false),
     EQUITY(-1, true),
-    FIRE_SALE_LOSS(1, false);
+    FIRE_SALE_LOSS(1, false),
+    CB_PENALTY_EXPENSE(1, false);
 
     private final int normalSign;
     private final boolean allowNegative;
