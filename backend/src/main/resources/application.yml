@@ -17,6 +17,7 @@ spring:
       enabled: true
   modulith:
     events:
+      republish-outstanding-events-on-restart: true
       jdbc:
         schema-initialization:
           enabled: false
@@ -34,3 +35,9 @@ management:
     health:
       probes:
         enabled: true
+
+bankrun:
+  simulation:
+    max-concurrent: 2
+    max-pending: 20
+    max-customers: 1000000

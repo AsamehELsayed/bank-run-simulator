@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "code": "CALM",
+  "name": "Calm day",
+  "description": "Normal withdrawals, no shock",
+  "defaultSeed": 42,
+  "customers": 100000,
+  "durationHours": 48,
+  "tickMinutes": 5,
+  "currency": "USD",
+  "balanceSheet": {
+    "cashRatio": "0.100000",
+    "hqlaL1Ratio": "0.200000",
+    "hqlaL2aRatio": "0.200000",
+    "loansRatio": "0.600000"
+  },
+  "behaviour": {
+    "baseRatePerHour": "0.000020",
+    "shocks": [],
+    "contagionPerHour": "0.010000",
+    "contagionWindowHours": 6,
+    "uninsuredPenaltyPerHour": "0.000000",
+    "segmentMultiplier": {
+      "RETAIL": "1.000000",
+      "SME": "1.500000",
+      "CORPORATE": "3.000000"
+    },
+    "withdrawFraction": {
+      "min": "0.500000",
+      "max": "1.000000"
+    }
+  },
+  "policy": {
+    "depositInsuranceCapMinor": 25000000,
+    "centralBankFacility": {
+      "enabled": true,
+      "penaltyRate": "0.010000",
+      "toggleAtHour": null
+    },
+    "withdrawalLimitPerDayMinor": null,
+    "withdrawalGate": {
+      "closeAtHour": null,
+      "closeWhenLcrBelow": null,
+      "reopenAfterHours": null
+    },
+    "depositRateRaise": {
+      "atHour": null,
+      "bps": 0,
+      "reliefPerHourPerBp": "0.000002"
+    }
+  }
+}

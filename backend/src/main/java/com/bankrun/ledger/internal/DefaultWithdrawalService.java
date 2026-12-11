@@ -19,6 +19,7 @@ import com.bankrun.ledger.NewPosting;
 import com.bankrun.ledger.PostedEntry;
 import com.bankrun.ledger.RejectReason;
 import com.bankrun.ledger.WithdrawalCommand;
+import com.bankrun.ledger.WithdrawalGateClosedException;
 import com.bankrun.ledger.WithdrawalResult;
 import com.bankrun.ledger.WithdrawalService;
 import com.bankrun.ledger.WithdrawalSettled;
@@ -136,6 +137,10 @@ class DefaultWithdrawalService implements WithdrawalService {
 
         if (port.isFailed(account.bankId())) {
             return rejected(account, amount, key, RejectReason.BANK_FAILED);
+        }
+        if (port.isWithdrawalGateClosed(account.bankId())) {
+            // thrown, not stored: the transaction rolls back and a later retry with this key is a fresh attempt
+            throw new WithdrawalGateClosedException(account.bankId(), account.id());
         }
 
         Money customerBalance = locked.get(account.id()).balance();

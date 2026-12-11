@@ -109,6 +109,16 @@ public class BankTreasuryRepository {
         }
     }
 
+    public void setWithdrawalGate(long bankId, boolean closed) {
+        int updated = jdbc.sql("UPDATE bank_treasury SET withdrawal_gate_closed = :c WHERE bank_id = :id")
+                .param("c", closed)
+                .param("id", bankId)
+                .update();
+        if (updated != 1) {
+            throw new IllegalStateException("no treasury profile for bank " + bankId);
+        }
+    }
+
     private static BankTreasuryRow map(java.sql.ResultSet rs, int n) throws SQLException {
         String reason = rs.getString("failure_reason");
         java.sql.Timestamp failedAt = rs.getTimestamp("failed_at");
@@ -133,7 +143,8 @@ public class BankTreasuryRepository {
                 rs.getLong("cb_borrowing_account_id"),
                 rs.getLong("fire_sale_loss_account_id"),
                 rs.getLong("cb_penalty_account_id"),
-                ids(rs.getArray("seed_deposit_account_ids")));
+                ids(rs.getArray("seed_deposit_account_ids")),
+                rs.getBoolean("withdrawal_gate_closed"));
     }
 
     private static List<Long> ids(Array array) throws SQLException {

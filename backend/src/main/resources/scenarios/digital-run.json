@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "code": "DIGITAL_RUN",
+  "name": "Digital-speed run",
+  "description": "Social media run that unfolds in hours",
+  "defaultSeed": 42,
+  "customers": 100000,
+  "durationHours": 48,
+  "tickMinutes": 5,
+  "currency": "USD",
+  "balanceSheet": {
+    "cashRatio": "0.050000",
+    "hqlaL1Ratio": "0.050000",
+    "hqlaL2aRatio": "0.100000",
+    "loansRatio": "0.880000"
+  },
+  "behaviour": {
+    "baseRatePerHour": "0.000020",
+    "shocks": [
+      {
+        "atHour": 0,
+        "peakPerHour": "0.060000",
+        "decayHours": 6
+      }
+    ],
+    "contagionPerHour": "0.200000",
+    "contagionWindowHours": 1,
+    "uninsuredPenaltyPerHour": "0.004000",
+    "segmentMultiplier": {
+      "RETAIL": "1.000000",
+      "SME": "2.000000",
+      "CORPORATE": "4.000000"
+    },
+    "withdrawFraction": {
+      "min": "0.500000",
+      "max": "1.000000"
+    }
+  },
+  "policy": {
+    "depositInsuranceCapMinor": 25000000,
+    "centralBankFacility": {
+      "enabled": false,
+      "penaltyRate": "0.010000",
+      "toggleAtHour": null
+    },
+    "withdrawalLimitPerDayMinor": null,
+    "withdrawalGate": {
+      "closeAtHour": null,
+      "closeWhenLcrBelow": null,
+      "reopenAfterHours": null
+    },
+    "depositRateRaise": {
+      "atHour": null,
+      "bps": 0,
+      "reliefPerHourPerBp": "0.000002"
+    }
+  }
+}

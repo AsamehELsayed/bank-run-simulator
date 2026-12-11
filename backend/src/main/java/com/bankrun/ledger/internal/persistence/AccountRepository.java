@@ -1,5 +1,6 @@
 package com.bankrun.ledger.internal.persistence;
 
+import java.util.Arrays;
 import com.bankrun.ledger.AccountType;
 import java.util.Collection;
 import java.util.List;
@@ -60,5 +61,43 @@ public class AccountRepository {
         Long customerId = rs.wasNull() ? null : customer;
         return new AccountRow(rs.getLong("id"), rs.getLong("bank_id"), AccountType.valueOf(rs.getString("type")),
                 rs.getString("currency"), customerId);
+    }
+
+    /** Pre-allocates {@code n} account ids from the identity sequence, ascending. */
+    public long[] nextAccountIds(int n) {
+        long[] ids = jdbc.sql("SELECT nextval(pg_get_serial_sequence('account', 'id')) FROM generate_series(1, :n)")
+                .param("n", n)
+                .query(Long.class)
+                .list().stream().mapToLong(Long::longValue).toArray();
+        Arrays.sort(ids);
+        return ids;
+    }
+
+    /** CUSTOMER_DEPOSIT accounts without a customer id, one per pre-allocated id. */
+    public void insertDepositAccounts(long[] ids, long bankId, String currency) {
+        jdbc.sql("""
+                        INSERT INTO account (id, bank_id, type, currency)
+                        OVERRIDING SYSTEM VALUE
+                        SELECT t.id, CAST(:bankId AS bigint), CAST(:type AS text), CAST(:currency AS text)
+                          FROM unnest(CAST(:ids AS bigint[])) AS t(id)""")
+                .param("bankId", bankId)
+                .param("type", AccountType.CUSTOMER_DEPOSIT.name())
+                .param("currency", currency)
+                .param("ids", Arrays.stream(ids).boxed().toArray(Long[]::new))
+                .update();
+    }
+
+    /** How many of {@code ids} are CUSTOMER_DEPOSIT accounts of this bank in this currency. */
+    public long countCustomerAccounts(long[] ids, long bankId, String currency) {
+        return jdbc.sql("""
+                        SELECT COUNT(*) FROM account
+                         WHERE id = ANY(CAST(:ids AS bigint[])) AND bank_id = :bankId
+                           AND type = :type AND currency = :currency""")
+                .param("ids", Arrays.stream(ids).boxed().toArray(Long[]::new))
+                .param("bankId", bankId)
+                .param("type", AccountType.CUSTOMER_DEPOSIT.name())
+                .param("currency", currency)
+                .query(Long.class)
+                .single();
     }
 }

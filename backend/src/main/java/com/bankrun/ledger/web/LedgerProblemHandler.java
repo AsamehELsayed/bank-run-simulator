@@ -6,6 +6,7 @@ import com.bankrun.ledger.AccountNotWithdrawableException;
 import com.bankrun.ledger.IdempotencyKeyReusedException;
 import com.bankrun.ledger.InsufficientLiquidityException;
 import com.bankrun.ledger.InvalidIdempotencyKeyException;
+import com.bankrun.ledger.WithdrawalGateClosedException;
 import java.net.URI;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -82,6 +83,15 @@ class LedgerProblemHandler extends ResponseEntityExceptionHandler {
         extra.set(HttpHeaders.RETRY_AFTER, "1");
         return response(HttpStatus.SERVICE_UNAVAILABLE, "ledger-busy",
                 "The ledger is busy with concurrent updates. Retry after a short delay.", extra);
+    }
+
+    @ExceptionHandler(WithdrawalGateClosedException.class)
+    ResponseEntity<ProblemDetail> gateClosed(WithdrawalGateClosedException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.LOCKED, e.getMessage());
+        problem.setType(URI.create(TYPE_PREFIX + "withdrawal-gate-closed"));
+        problem.setProperty("bankId", e.bankId());
+        problem.setProperty("accountId", e.accountId());
+        return ResponseEntity.status(HttpStatus.LOCKED).body(problem);
     }
 
     @ExceptionHandler(InsufficientLiquidityException.class)

@@ -1,5 +1,6 @@
 package com.bankrun.ledger.internal.persistence;
 
+import java.util.Arrays;
 import com.bankrun.ledger.EntryKind;
 import java.time.Instant;
 import java.util.List;
@@ -92,5 +93,53 @@ public class JournalRepository {
                 .param("bankId", bankId)
                 .query(Long.class)
                 .list();
+    }
+
+    /** Pre-allocates {@code n} entry ids from the identity sequence, ascending (RETURNING order is not guaranteed). */
+    public long[] nextEntryIds(int n) {
+        long[] ids = jdbc.sql("SELECT nextval(pg_get_serial_sequence('journal_entry', 'id')) "
+                        + "FROM generate_series(1, :n)")
+                .param("n", n)
+                .query(Long.class)
+                .list().stream().mapToLong(Long::longValue).toArray();
+        Arrays.sort(ids);
+        return ids;
+    }
+
+    /**
+     * One entry per (id, key) pair, all with the same header; {@code occurred_at} keeps its DB default.
+     *
+     * @throws DuplicateKeyException when any idempotency key already exists; the transaction must roll back.
+     */
+    public void insertEntries(long[] ids, long bankId, Long simRunId, EntryKind kind, String[] idempotencyKeys,
+                              Long simTime, String createdBy) {
+        jdbc.sql("""
+                        INSERT INTO journal_entry (id, bank_id, sim_run_id, kind, idempotency_key, sim_time, created_by)
+                        OVERRIDING SYSTEM VALUE
+                        SELECT t.id, CAST(:bankId AS bigint), CAST(:simRunId AS bigint), CAST(:kind AS text), t.key,
+                               CAST(:simTime AS bigint), CAST(:createdBy AS text)
+                          FROM unnest(CAST(:ids AS bigint[]), CAST(:keys AS text[])) AS t(id, key)""")
+                .param("bankId", bankId)
+                .param("simRunId", simRunId)
+                .param("kind", kind.name())
+                .param("simTime", simTime)
+                .param("createdBy", createdBy)
+                .param("ids", Arrays.stream(ids).boxed().toArray(Long[]::new))
+                .param("keys", idempotencyKeys)
+                .update();
+    }
+
+    /** One posting per array position, all in one currency. */
+    public void insertPostings(long[] entryIds, long[] accountIds, long[] amountsMinor, String currency) {
+        jdbc.sql("""
+                        INSERT INTO posting (entry_id, account_id, amount_minor, currency)
+                        SELECT t.entry_id, t.account_id, t.amount, CAST(:currency AS text)
+                          FROM unnest(CAST(:entryIds AS bigint[]), CAST(:accountIds AS bigint[]),
+                                      CAST(:amounts AS bigint[])) AS t(entry_id, account_id, amount)""")
+                .param("currency", currency)
+                .param("entryIds", Arrays.stream(entryIds).boxed().toArray(Long[]::new))
+                .param("accountIds", Arrays.stream(accountIds).boxed().toArray(Long[]::new))
+                .param("amounts", Arrays.stream(amountsMinor).boxed().toArray(Long[]::new))
+                .update();
     }
 }

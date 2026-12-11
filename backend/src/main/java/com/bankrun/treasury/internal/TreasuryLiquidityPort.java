@@ -66,7 +66,67 @@ class TreasuryLiquidityPort implements LiquidityPort {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public boolean isWithdrawalGateClosed(long bankId) {
+        return treasury.findByBankId(bankId).map(BankTreasuryRow::withdrawalGateClosed).orElse(false);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long raisableCash(long bankId) {
+        Optional<BankTreasuryRow> found = treasury.findByBankId(bankId);
+        if (found.isEmpty()) {
+            return 0L;
+        }
+        Map<AccountType, Long> ids = bankLevelIds(found.get());
+        Map<Long, AccountBalance> locked = ledger.lockBalances(new LinkedHashSet<>(ids.values()));
+        // locked like raiseCash does, so the CB lever cannot change between this estimate and the raise
+        BankTreasuryRow row = treasury.lockSet(bankId).orElseThrow();
+        if (row.status() == BankStatus.FAILED) {
+            return 0L;
+        }
+        return raisable(waterfallInput(0L, row, ids, locked));
+    }
+
+    /**
+     * What the planner can raise from the sheet of {@code sheet} (its need is ignored): the proceeds of a plan for
+     * more than the assets can ever yield. Any need up to this amount is covered, because a smaller need never sells
+     * or borrows more at any step, so it never encumbers more loans (property-tested).
+     */
+    static long raisable(WaterfallInput sheet) {
+        long everything = Math.addExact(Math.addExact(sheet.hqlaL1(), sheet.hqlaL2a()),
+                Math.addExact(Math.multiplyExact(2L, sheet.loans()), 1L));
+        return WaterfallPlanner.plan(new WaterfallInput(everything, sheet.hqlaL1(), sheet.hqlaL2a(), sheet.loans(),
+                sheet.cbOutstanding(), sheet.cbEnabled(), sheet.cbPenaltyRate(), sheet.l1Discount(),
+                sheet.l2aDiscount(), sheet.loansDiscount(), sheet.loansCbHaircut())).raisedMinor();
+    }
+
+    private WaterfallInput waterfallInput(long need, BankTreasuryRow row, Map<AccountType, Long> ids,
+                                          Map<Long, AccountBalance> locked) {
+        AssetClass loansClass = catalog.get("LOANS");
+        return new WaterfallInput(
+                need,
+                balance(locked, ids, AccountType.HQLA_L1),
+                balance(locked, ids, AccountType.HQLA_L2A),
+                balance(locked, ids, AccountType.LOANS),
+                balance(locked, ids, AccountType.CB_BORROWING),
+                row.cbFacilityEnabled(),
+                row.cbPenaltyRate(),
+                catalog.get("HQLA_L1").fireSaleDiscount(),
+                catalog.get("HQLA_L2A").fireSaleDiscount(),
+                loansClass.fireSaleDiscount(),
+                loansClass.cbHaircut());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public LiquidityResult raiseCash(long bankId, Money shortfall, String journalKeyPrefix, String createdBy) {
+        return raiseCash(bankId, shortfall, journalKeyPrefix, createdBy, null, null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public LiquidityResult raiseCash(long bankId, Money shortfall, String journalKeyPrefix, String createdBy,
+                                     Long simRunId, Long simTime) {
         if (shortfall == null || !shortfall.isPositive()) {
             throw new IllegalArgumentException("shortfall must be positive");
         }
@@ -89,20 +149,7 @@ class TreasuryLiquidityPort implements LiquidityPort {
             return LiquidityResult.BANK_FAILED;
         }
 
-        AssetClass loansClass = catalog.get("LOANS");
-        WaterfallInput input = new WaterfallInput(
-                shortfall.amountMinor(),
-                balance(locked, ids, AccountType.HQLA_L1),
-                balance(locked, ids, AccountType.HQLA_L2A),
-                balance(locked, ids, AccountType.LOANS),
-                balance(locked, ids, AccountType.CB_BORROWING),
-                row.cbFacilityEnabled(),
-                row.cbPenaltyRate(),
-                catalog.get("HQLA_L1").fireSaleDiscount(),
-                catalog.get("HQLA_L2A").fireSaleDiscount(),
-                loansClass.fireSaleDiscount(),
-                loansClass.cbHaircut());
-        WaterfallPlan plan = WaterfallPlanner.plan(input);
+        WaterfallPlan plan = WaterfallPlanner.plan(waterfallInput(shortfall.amountMinor(), row, ids, locked));
 
         if (!plan.covers()) {
             // ILLIQUID: post nothing, the bank fails
@@ -118,7 +165,7 @@ class TreasuryLiquidityPort implements LiquidityPort {
                         new Money(leg.amountMinor(), shortfall.currency())));
             }
             ledger.post(new NewEntry(bankId, planned.kind(), journalKeyPrefix + planned.keySuffix(), createdBy,
-                    postings, null, null));
+                    postings, simRunId, simTime));
         }
 
         // net equity after the plan, from balances (EQUITY - FIRE_SALE_LOSS - CB_PENALTY_EXPENSE)

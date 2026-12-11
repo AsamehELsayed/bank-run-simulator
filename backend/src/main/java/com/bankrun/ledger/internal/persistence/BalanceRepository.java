@@ -1,5 +1,6 @@
 package com.bankrun.ledger.internal.persistence;
 
+import java.util.Arrays;
 import com.bankrun.ledger.AccountType;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -105,5 +106,67 @@ public class BalanceRepository {
     private static BalanceRow map(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new BalanceRow(rs.getLong("account_id"), rs.getString("currency"), rs.getInt("normal_sign"),
                 rs.getBoolean("allow_negative"), rs.getLong("balance_minor"));
+    }
+
+    // Set-based statements of the batch API (M3 plan D2). Each binds one array parameter per column.
+
+    /** A new natural balance returned by {@link #applyDeltas}. */
+    public record UpdatedBalance(long accountId, long balanceMinor) {}
+
+    /** Like {@link #lockForUpdate}, with the ids bound as one array so any number of them fits. */
+    public List<BalanceRow> lockForUpdateAny(long[] sortedIds) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM account_balance"
+                        + " WHERE account_id = ANY(CAST(:ids AS bigint[])) ORDER BY account_id FOR UPDATE")
+                .param("ids", boxed(sortedIds))
+                .query((rs, i) -> map(rs))
+                .list();
+    }
+
+    /** Ids must be distinct (a duplicate would be applied once). Requires the row locks. */
+    public List<UpdatedBalance> applyDeltas(long[] accountIds, long[] deltas) {
+        return jdbc.sql("""
+                        UPDATE account_balance ab
+                           SET balance_minor = ab.balance_minor + d.delta, version = ab.version + 1, updated_at = now()
+                          FROM unnest(CAST(:ids AS bigint[]), CAST(:deltas AS bigint[])) AS d(id, delta)
+                         WHERE ab.account_id = d.id
+                        RETURNING ab.account_id, ab.balance_minor""")
+                .param("ids", boxed(accountIds))
+                .param("deltas", boxed(deltas))
+                .query((rs, i) -> new UpdatedBalance(rs.getLong(1), rs.getLong(2)))
+                .list();
+    }
+
+    public void insertBalances(long[] accountIds, String currency, int normalSign, boolean allowNegative,
+                               long[] balancesMinor) {
+        jdbc.sql("""
+                        INSERT INTO account_balance (account_id, currency, normal_sign, allow_negative, balance_minor)
+                        SELECT t.id, CAST(:currency AS text), CAST(:sign AS smallint), CAST(:allowNegative AS boolean),
+                               t.balance
+                          FROM unnest(CAST(:ids AS bigint[]), CAST(:balances AS bigint[])) AS t(id, balance)""")
+                .param("currency", currency)
+                .param("sign", normalSign)
+                .param("allowNegative", allowNegative)
+                .param("ids", boxed(accountIds))
+                .param("balances", boxed(balancesMinor))
+                .update();
+    }
+
+    /** Natural balances in input order; null where the account has no balance row. */
+    public List<Long> balancesOf(long[] accountIds) {
+        return jdbc.sql("""
+                        SELECT ab.balance_minor
+                          FROM unnest(CAST(:ids AS bigint[])) WITH ORDINALITY AS t(id, ord)
+                          LEFT JOIN account_balance ab ON ab.account_id = t.id
+                         ORDER BY t.ord""")
+                .param("ids", boxed(accountIds))
+                .query((rs, i) -> {
+                    long balance = rs.getLong(1);
+                    return rs.wasNull() ? null : balance;
+                })
+                .list();
+    }
+
+    private static Long[] boxed(long[] values) {
+        return Arrays.stream(values).boxed().toArray(Long[]::new);
     }
 }
