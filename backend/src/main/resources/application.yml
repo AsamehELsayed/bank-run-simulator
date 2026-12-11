@@ -30,13 +30,23 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        bankrun.ledger.lock.wait: true
   endpoint:
     health:
       probes:
         enabled: true
 
 bankrun:
+  ledger:
+    # PESSIMISTIC | OPTIMISTIC | SHARDED (M5, see docs/benchmarks.md)
+    reserve-strategy: PESSIMISTIC
+    reserve-shards: 16
+    reserve-max-retries: 10
   simulation:
     max-concurrent: 2
     max-pending: 20

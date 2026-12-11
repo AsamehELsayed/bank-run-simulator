@@ -40,6 +40,16 @@ class LedgerProblemHandlerTests {
 				new SQLException("no connection"))));
 	}
 
+	/** M5 load test: a full pool surfaces from the transaction manager, which must not become a 500. */
+	@Test
+	void exhaustedPoolAtTransactionStartResolvesToLedgerBusy() {
+		var resolver = new org.springframework.web.method.annotation.ExceptionHandlerMethodResolver(
+				LedgerProblemHandler.class);
+
+		assertThat(resolver.resolveMethod(new org.springframework.transaction.CannotCreateTransactionException(
+				"Could not open JDBC Connection for transaction")).getName()).isEqualTo("ledgerBusy");
+	}
+
 	@Test
 	void resourceFailureMapsToLedgerBusy() {
 		assertLedgerBusy(handler.ledgerBusy(new DataAccessResourceFailureException("db down")));

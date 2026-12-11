@@ -1,0 +1,6 @@
+pessimistic {"settled":6511,"rps":51,"p50ms":25478,"p99ms":54551,"busy503":9170,"noResponse":3615,"unexpected":0} violations=0 conflicts=0.0
+optimistic {"settled":1244,"rps":10,"p50ms":6014,"p99ms":26570,"busy503":15335,"noResponse":17142,"unexpected":0} violations=0 conflicts=63573.0
+fastpath-1-shard {"settled":5969,"rps":45,"p50ms":28047,"p99ms":55297,"busy503":9043,"noResponse":19629,"unexpected":0} violations=0 conflicts=0.0
+sharded-16 {"settled":22885,"rps":173,"p50ms":13372,"p99ms":39185,"busy503":2153,"noResponse":61729,"unexpected":0} violations=0 conflicts=0.0
+pessimistic-no-vt {"settled":2681,"rps":20,"p50ms":30841,"p99ms":58102,"busy503":0,"noResponse":56714,"unexpected":0} violations=0 conflicts=0.0
+sharded-16-no-vt {"settled":35428,"rps":311,"p50ms":13539,"p99ms":16543,"busy503":0,"noResponse":1218,"unexpected":0} violations=0 conflicts=0.0

@@ -17,7 +17,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+		properties = "management.prometheus.metrics.export.enabled=true")
 class HealthEndpointTests {
 
 	@LocalServerPort
@@ -35,6 +36,19 @@ class HealthEndpointTests {
 
 			assertThat(response.statusCode()).isEqualTo(200);
 			assertThat(response.body()).contains("\"status\":\"UP\"");
+		}
+	}
+
+	@Test
+	void prometheusEndpointExposesLedgerMeters() throws Exception {
+		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/prometheus"))
+				.timeout(Duration.ofSeconds(10)).GET().build();
+		try (HttpClient client = HttpClient.newHttpClient()) {
+			HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+			assertThat(response.statusCode()).isEqualTo(200);
+			assertThat(response.body()).contains("bankrun_ledger_lock_wait_seconds",
+					"bankrun_ledger_optimistic_conflicts_total", "bankrun_ledger_fastpath_fallbacks_total");
 		}
 	}
 

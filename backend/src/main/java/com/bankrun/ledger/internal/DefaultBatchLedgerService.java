@@ -48,10 +48,12 @@ class DefaultBatchLedgerService implements BatchLedgerService {
     private final JournalRepository journal;
     private final BankRepository banks;
     private final ObjectProvider<LiquidityPort> liquidityPort;
+    private final ReserveShards shards;
 
     DefaultBatchLedgerService(LedgerService ledger, AccountService accountService, AccountRepository accounts,
                               BalanceRepository balances, JournalRepository journal, BankRepository banks,
-                              ObjectProvider<LiquidityPort> liquidityPort) {
+                              ObjectProvider<LiquidityPort> liquidityPort, ReserveShards shards) {
+        this.shards = shards;
         this.ledger = ledger;
         this.accountService = accountService;
         this.accounts = accounts;
@@ -114,6 +116,7 @@ class DefaultBatchLedgerService implements BatchLedgerService {
         // (1) one lock statement, ascending id, over customers, reserve and the port's bank accounts
         TreeSet<Long> lockSet = new TreeSet<>(port.withdrawalLockSet(bankId));
         lockSet.add(reserveId);
+        lockSet.addAll(shards.ids(bankId));
         for (long id : accountIds) {
             lockSet.add(id);
         }
@@ -129,7 +132,7 @@ class DefaultBatchLedgerService implements BatchLedgerService {
         for (int i = 0; i < n; i++) {
             balancesAfter[i] = locked.get(Arrays.binarySearch(lockIds, accountIds[i])).balanceMinor();
         }
-        long reserve = locked.get(Arrays.binarySearch(lockIds, reserveId)).balanceMinor();
+        long reserve = reserveOf(reserveId);
         BatchOutcome[] outcomes = new BatchOutcome[n];
 
         // (2) a failed bank or a closed gate posts nothing
@@ -137,6 +140,11 @@ class DefaultBatchLedgerService implements BatchLedgerService {
         if (failed || port.isWithdrawalGateClosed(bankId)) {
             Arrays.fill(outcomes, failed ? BatchOutcome.REJECTED_BANK_FAILED : BatchOutcome.REJECTED_GATE_CLOSED);
             return new BatchWithdrawalResult(outcomes, balancesAfter, 0, 0L, 0, failed, reserve);
+        }
+
+        // a sharded reserve is consolidated first, so the rest of the batch sees all the cash on the primary
+        if (shards.sweep(bankId, reserveId, "reserve-sweep-batch:" + batch.journalKeyPrefix(), batch.createdBy())) {
+            reserve = reserveOf(reserveId);
         }
 
         // (3) request positions that have the funds, in priority (array) order

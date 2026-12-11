@@ -31,3 +31,9 @@ Every number here was produced by a command that was actually run. These feed th
 | 2026-12-11 | M4 | Live run started from the UI: SVB-like, 10k customers, seed 42 | FAILED INSOLVENT at h39; outflow at 24 h 30.83 %; fire-sale losses 221,014,710.92 USD | browser at `/runs/1`, `/runs/1/report` |
 | 2026-12-11 | M4 | Horizontal overflow at 375 px width (`/`, `/runs/1`, `/banks/1`) | none (`scrollWidth` = 375) | browser, mobile viewport |
 | 2026-12-11 | M4 | Claude token usage of the M4 session: first context / median / max; cache read / write / output | 86k / 151k / 210k; 8.92M / 0.30M / 0.09M (68 calls, 9 in subagents) | `python .claude/scripts/token_usage.py` |
+| 2026-12-11 | M5 | Settled withdrawals/s, 200 users: pessimistic / optimistic / 1 shard / 16 shards (one run each) | 43 / 8 / 69 / 250; p99 14.3 / 2.6 / 11.5 / 2.2 s | `load/benchmark.sh`, see `docs/benchmarks.md` |
+| 2026-12-11 | M5 | Settled withdrawals/s, 5000 users: pessimistic / 16 shards (saturated machine) | 51 / 173; p99 54.6 / 39.2 s | `load/benchmark.sh` |
+| 2026-12-11 | M5 | Reconciliation violations over the 12 final load runs | 0 | `load/reconcile.sql` |
+| 2026-12-11 | M5 | Backend tests after review fixes | 371 run, 0 failures, 0 errors, 1 skipped | `./mvnw -q verify` |
+| 2026-12-11 | M5 | Claude token usage up to the review step: first context / median / max; cache read / write / output | 87k / 206k / 240k; 8.43M / 0.24M / 0.07M (46 calls, 0 in subagents) | `python .claude/scripts/token_usage.py` |
+| 2026-12-11 | M5 | Claude token usage at milestone close: first context / median / max; cache read / write / output | 87k / 208k / 266k; 12.52M / 0.49M / 0.10M (71 calls, 7 in subagents) | `python .claude/scripts/token_usage.py` |

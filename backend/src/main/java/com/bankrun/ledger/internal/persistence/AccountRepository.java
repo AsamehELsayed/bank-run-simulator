@@ -40,11 +40,42 @@ public class AccountRepository {
     }
 
     public Optional<Long> findIdByBankAndType(long bankId, AccountType type) {
-        return jdbc.sql("SELECT id FROM account WHERE bank_id = :bankId AND type = :type ORDER BY id LIMIT 1")
+        return jdbc.sql("SELECT id FROM account WHERE bank_id = :bankId AND type = :type"
+                        + " ORDER BY shard_no, id LIMIT 1")
                 .param("bankId", bankId)
                 .param("type", type.name())
                 .query(Long.class)
                 .optional();
+    }
+
+    /** Cash reserve shards 1.. of a bank (the primary, shard 0, is not included), in shard order. */
+    public List<Long> findShardIds(long bankId) {
+        return jdbc.sql("SELECT id FROM account WHERE bank_id = :bankId AND type = 'CASH_RESERVE' AND shard_no > 0"
+                        + " ORDER BY shard_no")
+                .param("bankId", bankId)
+                .query(Long.class)
+                .list();
+    }
+
+    /** The reserve account of one shard; shard 0 is the primary. */
+    public Optional<Long> findReserveShard(long bankId, int shardNo) {
+        return jdbc.sql("SELECT id FROM account WHERE bank_id = :bankId AND type = 'CASH_RESERVE'"
+                        + " AND shard_no = :shard")
+                .param("bankId", bankId)
+                .param("shard", shardNo)
+                .query(Long.class)
+                .optional();
+    }
+
+    public long insertReserveShard(long bankId, int shardNo, String currency) {
+        return jdbc.sql("""
+                        INSERT INTO account (bank_id, type, currency, shard_no)
+                        VALUES (:bankId, 'CASH_RESERVE', :currency, :shard) RETURNING id""")
+                .param("bankId", bankId)
+                .param("currency", currency)
+                .param("shard", shardNo)
+                .query(Long.class)
+                .single();
     }
 
     /** Ids among {@code ids} that do not belong to {@code bankId}, ascending. */

@@ -2,6 +2,8 @@ package com.bankrun.ledger.internal.persistence;
 
 import java.util.Arrays;
 import com.bankrun.ledger.AccountType;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
@@ -21,8 +23,48 @@ public class BalanceRepository {
 
     private final JdbcClient jdbc;
 
-    BalanceRepository(JdbcClient jdbc) {
+    private final Timer lockWait;
+
+    BalanceRepository(JdbcClient jdbc, MeterRegistry meters) {
         this.jdbc = jdbc;
+        this.lockWait = Timer.builder("bankrun.ledger.lock.wait")
+                .description("Duration of the SELECT ... FOR UPDATE on balance rows").register(meters);
+    }
+
+    /** Balance and optimistic version of one row, read without a lock. */
+    public record Versioned(long balanceMinor, long version) {}
+
+    public Optional<Versioned> findVersioned(long accountId) {
+        return jdbc.sql("SELECT balance_minor, version FROM account_balance WHERE account_id = :id")
+                .param("id", accountId)
+                .query((rs, i) -> new Versioned(rs.getLong(1), rs.getLong(2)))
+                .optional();
+    }
+
+    /**
+     * Takes the row lock without waiting: fails at once (55P03) when another transaction holds it. A caller that
+     * already holds a higher-id row can therefore never close a deadlock cycle through this one.
+     */
+    public void lockNoWait(long accountId) {
+        jdbc.sql("SELECT account_id FROM account_balance WHERE account_id = :id FOR UPDATE NOWAIT")
+                .param("id", accountId)
+                .query(Long.class)
+                .single();
+    }
+
+    /**
+     * Compare-and-set on the version: false when another transaction changed the row since it was read. Under READ
+     * COMMITTED this waits for an uncommitted writer and then re-checks the version, so no update is ever lost.
+     */
+    public boolean applyDeltaIfVersion(long accountId, long delta, long expectedVersion) {
+        return jdbc.sql("""
+                        UPDATE account_balance
+                           SET balance_minor = balance_minor + :delta, version = version + 1, updated_at = now()
+                         WHERE account_id = :id AND version = :version""")
+                .param("delta", delta)
+                .param("id", accountId)
+                .param("version", expectedVersion)
+                .update() == 1;
     }
 
     public void insert(long accountId, String currency, int normalSign, boolean allowNegative) {
@@ -41,11 +83,11 @@ public class BalanceRepository {
      * Returns only the rows that exist; the caller checks for missing ids.
      */
     public List<BalanceRow> lockForUpdate(Collection<Long> sortedIds) {
-        return jdbc.sql("SELECT " + COLUMNS
+        return lockWait.record(() -> jdbc.sql("SELECT " + COLUMNS
                         + " FROM account_balance WHERE account_id IN (:ids) ORDER BY account_id FOR UPDATE")
                 .param("ids", sortedIds)
                 .query((rs, i) -> map(rs))
-                .list();
+                .list());
     }
 
     public Optional<BalanceRow> find(long accountId) {

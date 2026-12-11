@@ -21,6 +21,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
@@ -74,7 +75,8 @@ class LedgerProblemHandler extends ResponseEntityExceptionHandler {
 
     /** Lock timeouts, deadlocks, query timeouts and an exhausted or unreachable connection pool: retryable. */
     @ExceptionHandler({PessimisticLockingFailureException.class, TransientDataAccessException.class,
-            CannotGetJdbcConnectionException.class, DataAccessResourceFailureException.class})
+            CannotGetJdbcConnectionException.class, DataAccessResourceFailureException.class,
+            CannotCreateTransactionException.class})
     ResponseEntity<ProblemDetail> ledgerBusy(Exception e) {
         if (!(e instanceof PessimisticLockingFailureException)) {
             log.warn("Ledger unavailable, answering 503: {}", e.toString());
