@@ -146,15 +146,18 @@ public class BalanceRepository {
     public record DepositTotals(long insured, long uninsured, long total, long accounts) {}
 
     /**
-     * Per account type of a bank: natural balance sum, and the insured/uninsured split under {@code cap} (only
-     * meaningful for CUSTOMER_DEPOSIT). One scan instead of {@link #sumByType} plus {@link #depositTotals}.
+     * Per account type of a bank: natural balance sum, and the insured/uninsured split under {@code cap} (computed
+     * for CUSTOMER_DEPOSIT only, 0 for other types: EQUITY may be negative, and balance - cap would overflow bigint).
+     * One scan instead of {@link #sumByType} plus {@link #depositTotals}.
      */
     public Map<AccountType, DepositTotals> totalsByType(long bankId, long cap) {
         Map<AccountType, DepositTotals> result = new EnumMap<>(AccountType.class);
         jdbc.sql("""
                         SELECT a.type                                                 AS type,
-                               COALESCE(SUM(LEAST(ab.balance_minor, :cap)), 0)        AS insured,
-                               COALESCE(SUM(GREATEST(ab.balance_minor - :cap, 0)), 0) AS uninsured,
+                               COALESCE(SUM(LEAST(ab.balance_minor, :cap))
+                                        FILTER (WHERE a.type = 'CUSTOMER_DEPOSIT'), 0) AS insured,
+                               COALESCE(SUM(GREATEST(ab.balance_minor - :cap, 0))
+                                        FILTER (WHERE a.type = 'CUSTOMER_DEPOSIT'), 0) AS uninsured,
                                COALESCE(SUM(ab.balance_minor), 0)                     AS total,
                                COUNT(*)                                               AS accounts
                           FROM account a JOIN account_balance ab ON ab.account_id = a.id

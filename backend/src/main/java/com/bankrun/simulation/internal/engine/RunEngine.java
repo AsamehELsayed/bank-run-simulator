@@ -81,13 +81,24 @@ public class RunEngine {
         if (session == null) {
             return Optional.empty(); // no longer QUEUED
         }
-        // the setup bulk-loaded ~n accounts and entries; stale statistics make the per-tick plans scan whole tables
-        tx.executeWithoutResult(s -> ledger.refreshStatistics());
+        refreshStatistics(runId);
         for (int t = 0; t < session.clock.ticks() && !session.failed; t++) {
             tick(session, t);
         }
         tx.executeWithoutResult(s -> finish(session));
         return Optional.of(session.initial);
+    }
+
+    /**
+     * The setup bulk-loaded ~n accounts and entries; stale statistics make the per-tick plans scan whole tables.
+     * Only a speed hint, in its own transaction: a failure (a lock wait, a timeout) is logged, never fails the run.
+     */
+    private void refreshStatistics(long runId) {
+        try {
+            tx.executeWithoutResult(s -> ledger.refreshStatistics());
+        } catch (RuntimeException e) {
+            log.warn("Run {}: refreshing planner statistics failed, continuing without it", runId, e);
+        }
     }
 
     private Session setUp(long runId) {
