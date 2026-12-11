@@ -109,3 +109,14 @@ Standalone components and signals (zoneless). The frontend never computes money 
 - No secrets in the repo (`.env`, tokens, keys). Local DB credentials in compose are dev-only.
 - Commit and push only when the user asks. Do not touch files outside your task's allowed list.
 - Keep changes minimal and verified: run the task's acceptance check and show its output before claiming done.
+
+## 11. Token budget (set by the user on 2026-12-10; overrides any skill)
+
+The user's plan limit was exhausted mid-milestone by subagents. Never again:
+- Implement inline. No planning or implementation subagents, never an Opus one. The final milestone review is the only subagent allowed, and it needs the user's yes in chat.
+- Plans are max 150 lines. Read files by section; never load a whole large report or log.
+- Maven always runs with `-q`, its log goes to `/d/Tools/tmp`, and only failure lines are read.
+- Change files with the Edit tool, not with scripts embedded in shell commands.
+- Run only the tests of the current task; full `verify` once, at the end of the milestone, in the background without checking on it (or ask the user to run it).
+- One session per milestone, or per 2-3 tasks. Around 150k tokens of context, update the task table and tell the user to start a fresh session. A fresh session resumes from the plan file alone.
+- At the end of a milestone run `python .claude/scripts/token_usage.py` and record its line in `docs/metrics.md`.

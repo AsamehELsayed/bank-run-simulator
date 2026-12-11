@@ -1,11 +1,11 @@
 ---
 name: run-milestone
-description: Execute the next milestone of the Bank Run Simulator (Spring Boot + Angular) using delegated subagents — Opus (effort medium) writes the detailed plan, Haiku does easy tasks, Sonnet does medium tasks, Sonnet reviews, ledger-guard checks money/concurrency code — then writes Arabic learning notes. Use when the user says "نفذ الـ milestone الجاية", "run the next milestone", "/run-milestone", "كمّل M2", or asks to continue building the project.
+description: Execute the next milestone of the Bank Run Simulator (Spring Boot + Angular) inline with a low token budget (short plan, no implementation subagents, one final review), then write Arabic learning notes. Use when the user says "نفذ الـ milestone الجاية", "run the next milestone", "/run-milestone", "كمّل M2", or asks to continue building the project.
 ---
 
 # Run Milestone
 
-Builds one milestone of the Bank Run Simulator end to end. You (the main session) are the **orchestrator**: you plan, delegate, verify, and teach. You do not write large amounts of code yourself — subagents do.
+Builds one milestone of the Bank Run Simulator end to end. You (the main session) plan, implement, verify and teach. Follow the token budget in CLAUDE.md §11.
 
 Reply to the user in Egyptian Arabic with English technical terms.
 
@@ -17,36 +17,20 @@ Reply to the user in Egyptian Arabic with English technical terms.
 ## Step 1 — Pick the milestone
 Read STATUS.md. Target = the first row not `done` (or the one the user named). If a row is `in_progress`/`review`, resume it: read its plan file and continue from the first unchecked task. Set status to `planning` if new.
 
-## Step 2 — Detailed plan (Opus, effort medium)
-Spawn an `Agent` with `subagent_type: "Plan"`, `model: "opus"`, `effort: "medium"` (the user explicitly asked for medium effort on planning). Give it: the milestone section from PLAN.md, the data model and invariants, the current repo tree, and the template in `references/plan-template.md`. It returns the plan; you write it to `docs/milestones/Mx-plan.md`.
+## Step 2 — Short plan (inline, no subagent)
+Write `docs/milestones/Mx-plan.md` yourself: task table (id, `H`/`S`/`S+`, files, acceptance check) plus only the decisions that are not already in PLAN.md or the code. Max 150 lines. Read only the files you need, by section.
 
-Each task in the plan must have: id, difficulty (`H`/`S`/`S+`), files it may touch, acceptance check (a command or test name), depends-on.
-
-Show the user a 5-line summary of the plan, then continue (their standing instruction is to proceed autonomously within the goal).
-
-## Step 3 — Execute by delegation
-Set status `in_progress`. For each task in dependency order, spawn an `Agent`:
-
-| Tag | model | Notes |
-|---|---|---|
-| `H` | `haiku` | boilerplate: DTOs, configs, scaffolds, simple components, scripts |
-| `S` | `sonnet` | normal features and tests |
-| `S+` | `sonnet` | money, ledger, locking, idempotency, simulation determinism. Always followed by the ledger-guard review in Step 5 |
-
-Use the prompt template in `references/delegation-prompts.md`. Every prompt is self-contained (subagents start cold): goal, exact files, relevant PLAN.md excerpt, acceptance check, the money rules, "run the acceptance check before reporting".
-
-Parallelism: run tasks in parallel **only** if their file lists don't overlap and neither depends on the other. Otherwise sequential. Never let two agents edit the same file.
-
-After each agent returns: check its report against the files actually changed (`git diff --stat`), run its acceptance check yourself. If it failed, re-delegate once with the error output (escalate `H` → `sonnet`). If it fails twice, stop and tell the user.
+## Step 3 — Execute inline
+Set status `in_progress`. Do the tasks yourself, one at a time, in dependency order. Do not spawn implementation subagents. Run each task's acceptance check with quiet output (`| tail -20`), then mark it in the plan's task table so a new session can resume from that row.
 
 ## Step 4 — Verify the whole milestone
 Run (as applicable): `./mvnw -q verify` in `backend/`, `npm run build` and `npm test -- --watch=false` in `frontend/`, `docker compose up -d` health check. Go through the milestone's DoD in PLAN.md item by item and mark each ✅/❌ with evidence (command + result). Do not claim done on anything not run.
 
 ## Step 5 — Review (Sonnet)
-Set status `review`. Spawn `Agent` `model: "sonnet"`, `subagent_type: "general-purpose"`:
+Set status `review`. This is the milestone's ONE subagent. Spawn `Agent` `model: "sonnet"`, `subagent_type: "general-purpose"`, report capped at 60 lines:
 - general code review of the milestone diff (correctness, Spring/Angular idioms, tests that really assert something);
 - **plus**, if any `S+` task exists, apply the ledger-guard checklist (`~/.claude/skills/ledger-guard/references/checklist.md`), translated to Java: `double`/`float` for money, `BigDecimal` built from double, missing `RoundingMode`, missing `FOR UPDATE`/`@Version`, lock order, idempotency enforced only in app code, mutable postings, `Math.random()` instead of seeded RNG.
-It reports findings with severity; it does not edit. You delegate fixes (critical/major only) to `sonnet`, then re-run Step 4. Max 2 review rounds; leftovers go to "Known issues" in the learning notes.
+It reports findings with severity; it does not edit. You fix critical/major findings inline, then re-run Step 4. One review round; leftovers go to "Known issues" in the learning notes.
 
 ## Step 6 — Learning notes (for the user)
 Write `docs/learning/Mx.md` in Egyptian Arabic using `references/learning-template.md`: what was built, every concept explained from zero with a small code excerpt from the real repo, the decisions and their trade-offs, what broke and how it was fixed, 5 interview questions with short answers, and "جرّب بنفسك" exercises. This is mandatory — the user's goal is to learn, not only to ship.

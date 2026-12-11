@@ -43,7 +43,7 @@ From `docs/PLAN.md`, show the milestone's:
 - **Deliverables** (bullets)
 - **DoD** (bullets)
 - **What you'll learn** (the "هتتعلم" line)
-- **Models:** planning by Opus (effort medium); `[H]` tasks by Haiku; `[S]`/`[S+]` tasks by Sonnet; review by Sonnet, plus `ledger-guard` if there are `[S+]` tasks.
+- **Execution:** inline in this session (CLAUDE.md §11); one Sonnet review at the end, with `ledger-guard` if there are `[S+]` tasks.
 
 Max ~15 lines. Do not wait for approval. The user started the milestone, so that is the go-ahead.
 
