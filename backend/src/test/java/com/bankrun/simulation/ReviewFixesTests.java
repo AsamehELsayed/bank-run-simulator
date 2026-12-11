@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 
 import com.bankrun.TestcontainersConfiguration;
 import com.bankrun.ledger.BatchLedgerService;
@@ -100,5 +101,16 @@ class ReviewFixesTests {
 		assertThat(run.status()).isEqualTo(RunStatus.COMPLETED);
 		assertThat(run.outcome()).isEqualTo(RunOutcome.FAILED);
 		assertThat(run.failedAtSimTime()).isEqualTo(run.simTime());
+	}
+
+	@Test
+	void aFailedStatisticsRefreshDoesNotFailTheRun() {
+		doThrow(new IllegalStateException("analyze failed"))
+				.when(AopTestUtils.<BatchLedgerService>getUltimateTargetObject(ledger)).refreshStatistics();
+		long id = SimulationFixtures.queue(scenarios, runRows, "CALM", 1L, 3, 4);
+
+		engine.execute(id);
+
+		assertThat(runs.find(id).orElseThrow().status()).isEqualTo(RunStatus.COMPLETED);
 	}
 }

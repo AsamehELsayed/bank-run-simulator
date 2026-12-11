@@ -134,6 +134,22 @@ class BalanceSheetQueryTests {
 	}
 
 	@Test
+	void positionWithMaximumCapAndNegativeEquityMatchesSeparateReads() {
+		BankAccounts bank = fixtures.newBank(2000, "EGP");
+		fixtures.newFundedCustomer(bank, 5000);
+		// equity may go below zero; take it to -2 against cash
+		ledger.post(NewEntry.of(bank.bankId(), EntryKind.ASSET_PURCHASE, LedgerFixtures.uniqueKey(), "test",
+				new NewPosting(bank.equityAccountId(), egp(2002)),
+				new NewPosting(bank.cashReserveAccountId(), egp(-2002))));
+		Money cap = egp(Long.MAX_VALUE);
+
+		BankPosition position = ledger.position(bank.bankId(), cap);
+
+		assertThat(position.sheet().total(AccountType.EQUITY)).isEqualTo(egp(-2));
+		assertThat(position.exposure()).isEqualTo(ledger.depositExposure(bank.bankId(), cap));
+	}
+
+	@Test
 	void unknownBankThrowsInvalidEntry() {
 		assertThatThrownBy(() -> ledger.balanceSheet(Long.MAX_VALUE)).isInstanceOf(InvalidEntryException.class);
 		assertThatThrownBy(() -> ledger.depositExposure(Long.MAX_VALUE, egp(1)))
