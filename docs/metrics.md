@@ -26,3 +26,8 @@ Every number here was produced by a command that was actually run. These feed th
 | 2026-12-10 | M3 | One batch of 20k withdrawals | 7614–7933 ms | `BatchLedgerServiceTests` → `batch_settle_20k_ms` |
 | 2026-12-10 | M3 | SVB-like, 20k customers, seeds 1–3: outflow at 24 h / failure | 0.2866, 0.2745, 0.2878 / sim hours 32.3, 44.7, 46.2 (INSOLVENT) | `ScenarioCalibrationTests` → `calib_SVB_LIKE_*` |
 | 2026-12-11 | M3 | Claude token usage of the M3 session, before the cuts: first context / median / max; cache read / write / output | 107k / 204k / 367k; 28.0M / 2.38M / 0.49M (157 calls, 68 in subagents) | `python .claude/scripts/token_usage.py` |
+| 2026-12-11 | M4 | Frontend unit tests | 36 passed in 9 files (after review fixes) | `cd frontend && npx ng test --watch=false` |
+| 2026-12-11 | M4 | Production build, initial bundle | 253.24 kB raw / 68.77 kB transfer | `cd frontend && npm run build` |
+| 2026-12-11 | M4 | Live run started from the UI: SVB-like, 10k customers, seed 42 | FAILED INSOLVENT at h39; outflow at 24 h 30.83 %; fire-sale losses 221,014,710.92 USD | browser at `/runs/1`, `/runs/1/report` |
+| 2026-12-11 | M4 | Horizontal overflow at 375 px width (`/`, `/runs/1`, `/banks/1`) | none (`scrollWidth` = 375) | browser, mobile viewport |
+| 2026-12-11 | M4 | Claude token usage of the M4 session: first context / median / max; cache read / write / output | 86k / 151k / 210k; 8.92M / 0.30M / 0.09M (68 calls, 9 in subagents) | `python .claude/scripts/token_usage.py` |

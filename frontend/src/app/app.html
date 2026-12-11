@@ -1,2 +1,7 @@
-<header><h1>{{ title() }}</h1><p>WIP</p></header>
-<router-outlet />
+<header class="topbar">
+  <h1><a routerLink="/">{{ title() }}</a></h1>
+  <nav><a routerLink="/">New run</a></nav>
+</header>
+<main class="page">
+  <router-outlet />
+</main>

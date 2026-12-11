@@ -1,0 +1,45 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  h2 {
+    margin: 0 8px 0 0;
+  }
+}
+
+.kpis {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  margin-bottom: 12px;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+
+  b {
+    font-size: 1.15rem;
+  }
+
+  b.bad {
+    color: var(--bad);
+  }
+
+  small {
+    color: var(--muted);
+  }
+}
+
+.charts {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+.links {
+  display: flex;
+  gap: 16px;
+  margin-top: 16px;
+  align-items: center;
+}

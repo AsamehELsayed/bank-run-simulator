@@ -1,0 +1,56 @@
+.builder {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: start;
+
+  > button,
+  > ul {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  font-size: 0.9rem;
+}
+
+label.check {
+  flex-direction: row;
+  align-items: center;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  label {
+    flex: 1 1 90px;
+  }
+}
+
+input:not([type]),
+input[inputmode],
+select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  min-width: 0;
+}
+
+input[type='range'] {
+  width: 100%;
+}

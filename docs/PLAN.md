@@ -215,7 +215,7 @@ p_withdraw(i,t) = base_rate
 | M1 | Core ledger + withdrawals (concurrency-safe) | ✅ done |
 | M2 | Bank balance sheet + Treasury / liquidity waterfall | ✅ done |
 | M3 | Scenario engine (virtual clock + customer behaviour) | ✅ (هدف 30 ثانية لـ 100k لسه مش متحقق) |
-| M4 | Angular live dashboard | ⬜ |
+| M4 | Angular live dashboard | ✅ done |
 | M5 | Real load test + hot-row optimisation + observability | ⬜ |
 | M6 | Experiments, polish, README, LinkedIn launch | ⬜ |
 

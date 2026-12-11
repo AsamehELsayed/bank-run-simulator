@@ -1,0 +1,103 @@
+<h2>New run</h2>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+
+@if (levers(); as l) {
+  <form class="builder" (submit)="$event.preventDefault(); start()">
+    <section class="card">
+      <h3>Scenario</h3>
+      <label>
+        Base scenario
+        <select name="scenario" (change)="select($any($event.target).value)">
+          @for (s of scenarios(); track s.id) {
+            <option [value]="s.id" [selected]="s.id === selected()?.id">{{ s.name }}{{ s.builtIn ? '' : ' (custom)' }}</option>
+          }
+        </select>
+      </label>
+      @if (selected()?.description) {
+        <p class="muted">{{ selected()?.description }}</p>
+      }
+      <div class="row">
+        <label>Seed <input name="seed" inputmode="numeric" [value]="l.seed"
+                           (input)="set('seed', num($any($event.target).value))" /></label>
+        <label>Customers <input name="customers" inputmode="numeric" [value]="l.customers"
+                                (input)="set('customers', num($any($event.target).value))" /></label>
+        <label>Hours <input name="durationHours" inputmode="numeric" [value]="l.durationHours"
+                            (input)="set('durationHours', num($any($event.target).value))" /></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Customer behaviour @if (custom()) { <span class="chip warn">creates a custom scenario</span> }</h3>
+      <label>
+        Contagion per hour: <b>{{ fmt.formatPercent(fmt.ppmToRate(l.contagionPpm)) }}</b>
+        <input name="contagion" type="range" min="0" max="100000" step="500" [value]="l.contagionPpm"
+               (input)="set('contagionPpm', num($any($event.target).value))" />
+      </label>
+      <label>
+        Rumour shock peak per hour: <b>{{ fmt.formatPercent(fmt.ppmToRate(l.shockPeakPpm)) }}</b>
+        <input name="shock" type="range" min="0" max="20000" step="100" [value]="l.shockPeakPpm"
+               [disabled]="!selected()?.params?.behaviour?.shocks?.length"
+               (input)="set('shockPeakPpm', num($any($event.target).value))" />
+      </label>
+      <label>
+        Extra panic of uninsured per hour: <b>{{ fmt.formatPercent(fmt.ppmToRate(l.uninsuredPenaltyPpm)) }}</b>
+        <input name="uninsured" type="range" min="0" max="20000" step="100" [value]="l.uninsuredPenaltyPpm"
+               (input)="set('uninsuredPenaltyPpm', num($any($event.target).value))" />
+      </label>
+    </section>
+
+    <section class="card">
+      <h3>Policy</h3>
+      <label>
+        Deposit insurance cap
+        <select name="cap" (change)="set('insuranceCapMinor', num($any($event.target).value))">
+          @for (c of capsFor(l.insuranceCapMinor); track c) {
+            <option [value]="c" [selected]="c === l.insuranceCapMinor">{{ fmt.formatMinor(c, selected()?.params?.currency) }}</option>
+          }
+        </select>
+      </label>
+      <label class="check">
+        <input name="cb" type="checkbox" [checked]="l.cbEnabled"
+               (change)="set('cbEnabled', $any($event.target).checked)" />
+        Central bank facility
+      </label>
+      <label>
+        CB penalty rate: <b>{{ fmt.formatPercent(fmt.ppmToRate(l.cbPenaltyPpm)) }}</b>
+        <input name="cbPenalty" type="range" min="0" max="100000" step="1000" [value]="l.cbPenaltyPpm"
+               (input)="set('cbPenaltyPpm', num($any($event.target).value))" />
+      </label>
+      <label>CB facility toggles at hour (empty = never)
+        <input name="cbToggle" inputmode="numeric" [value]="l.cbToggleAtHour ?? ''"
+               (input)="set('cbToggleAtHour', optNum($any($event.target).value))" /></label>
+      <label>
+        Close withdrawals when LCR below:
+        <b>{{ l.gateLcrBelowPpm > 0 ? fmt.ppmToRate(l.gateLcrBelowPpm) : 'off' }}</b>
+        <input name="gate" type="range" min="0" max="1500000" step="50000" [value]="l.gateLcrBelowPpm"
+               (input)="set('gateLcrBelowPpm', num($any($event.target).value))" />
+      </label>
+      <label>Gate reopens after hours
+        <input name="gateReopen" inputmode="numeric" [value]="l.gateReopenAfterHours ?? ''"
+               (input)="set('gateReopenAfterHours', optNum($any($event.target).value))" /></label>
+      <div class="row">
+        <label>Deposit rate raise (bps)
+          <input name="raiseBps" type="range" min="0" max="500" step="25" [value]="l.raiseBps"
+                 (input)="set('raiseBps', num($any($event.target).value))" /> <b>{{ l.raiseBps }}</b></label>
+        <label>at hour
+          <input name="raiseAt" inputmode="numeric" [value]="l.raiseAtHour ?? ''"
+                 (input)="set('raiseAtHour', optNum($any($event.target).value))" /></label>
+      </div>
+    </section>
+
+    @if (errors().length) {
+      <ul class="error">
+        @for (e of errors(); track e) { <li>{{ e }}</li> }
+      </ul>
+    }
+    <button type="submit" [disabled]="!canStart()">{{ submitting() ? 'Starting…' : 'Start run' }}</button>
+  </form>
+} @else if (!error()) {
+  <p class="muted">Loading scenarios…</p>
+}

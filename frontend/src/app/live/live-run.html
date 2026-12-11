@@ -1,0 +1,64 @@
+<section class="head">
+  <h2>Run #{{ id() }}</h2>
+  @switch (stream.state()) {
+    @case ('open') { <span class="chip warn">live</span> }
+    @case ('reconnecting') { <span class="chip warn">reconnecting…</span> }
+    @case ('connecting') { <span class="chip">connecting…</span> }
+  }
+  @if (outcome() === 'SURVIVED') { <span class="chip good">SURVIVED</span> }
+  @if (outcome() === 'FAILED') { <span class="chip bad">FAILED</span> }
+  @if (stream.end(); as end) {
+    @if (end.status !== 'COMPLETED') { <span class="chip bad">{{ end.status }}</span> }
+  }
+</section>
+
+@if (error()) {
+  <p class="error">{{ error() }}</p>
+}
+@if (streamLost()) {
+  <p class="error" role="alert">Live stream lost. Reload the page to resume from the last hour received.</p>
+}
+
+@if (run(); as r) {
+  <p class="muted">
+    scenario #{{ r.scenarioId }} · seed {{ r.seed }} · {{ r.customers }} customers · {{ hours() }} h
+    @if (r.failureReason) { · failed: {{ r.failureReason }} at {{ fmt.formatSimHour(r.failedAtSimTime ?? 0) }} }
+  </p>
+}
+
+@if (latest(); as s) {
+  <section class="grid kpis">
+    <div class="card kpi"><span class="muted">Sim time</span><b>{{ fmt.formatSimHour(s.simTime) }}</b>
+      <small>{{ s.bankStatus }}</small></div>
+    <div class="card kpi"><span class="muted">Deposits</span><b>{{ fmt.formatMinor(s.depositsMinor, s.currency) }}</b>
+      <small>uninsured {{ fmt.formatMinor(s.uninsuredDepositsMinor, s.currency) }}</small></div>
+    <div class="card kpi"><span class="muted">Cash</span><b>{{ fmt.formatMinor(s.cashMinor, s.currency) }}</b>
+      <small>CB borrowing {{ fmt.formatMinor(s.cbBorrowingMinor, s.currency) }}</small></div>
+    <div class="card kpi"><span class="muted">LCR</span>
+      <b [class.bad]="!s.lcrCompliant">{{ fmt.formatRatio(s.lcr) }}</b>
+      <small>survival horizon {{ s.survivalHorizonHours }} h</small></div>
+    <div class="card kpi"><span class="muted">Panic share</span><b>{{ fmt.formatPercent(s.panicShare) }}</b>
+      <small>outflow {{ fmt.formatPercent(s.outflowShare) }}</small></div>
+    <div class="card kpi"><span class="muted">Queue</span><b>{{ s.queueLen }}</b>
+      <small>{{ s.withdrawalsSettledTotal }} settled @if (s.gateClosed) { · gate closed }</small></div>
+  </section>
+
+  <section class="grid charts">
+    <app-line-chart title="Deposits" [series]="depositsChart()" [hours]="hours()" />
+    <app-line-chart title="Cash and HQLA" [series]="liquidityChart()" [hours]="hours()" />
+    <app-line-chart title="LCR (red line = 1.0)" [series]="lcrChart()" [hours]="hours()" [threshold]="1" />
+    <app-line-chart title="Panic and outflow share" [series]="panicChart()" [hours]="hours()" />
+    <app-line-chart title="Withdrawal queue" [series]="queueChart()" [hours]="hours()" />
+  </section>
+} @else if (!error()) {
+  <p class="muted">Waiting for the first hourly snapshot…</p>
+}
+
+@if (finished()) {
+  <nav class="links">
+    <a [routerLink]="['/runs', id(), 'report']">Report</a>
+    @if (run()?.bankId; as bankId) {
+      <a [routerLink]="['/banks', bankId]">Balance sheet</a>
+    }
+  </nav>
+}
