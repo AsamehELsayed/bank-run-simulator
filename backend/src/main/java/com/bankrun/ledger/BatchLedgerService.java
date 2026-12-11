@@ -19,4 +19,10 @@ public interface BatchLedgerService {
 
     /** readOnly. Natural balances in input order; any missing id -> AccountNotFoundException. */
     long[] balancesOf(long[] accountIds);
+
+    /**
+     * Refreshes the planner statistics of the ledger tables (ANALYZE). Call it in its own transaction after a bulk
+     * load has committed, so later queries, and the plans cached by the ledger triggers, see the new row counts.
+     */
+    void refreshStatistics();
 }

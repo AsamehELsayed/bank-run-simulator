@@ -81,6 +81,8 @@ public class RunEngine {
         if (session == null) {
             return Optional.empty(); // no longer QUEUED
         }
+        // the setup bulk-loaded ~n accounts and entries; stale statistics make the per-tick plans scan whole tables
+        tx.executeWithoutResult(s -> ledger.refreshStatistics());
         for (int t = 0; t < session.clock.ticks() && !session.failed; t++) {
             tick(session, t);
         }

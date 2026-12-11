@@ -108,9 +108,44 @@ class BalanceSheetQueryTests {
 	}
 
 	@Test
+	void positionEqualsBalanceSheetAndDepositExposureReadSeparately() {
+		BankAccounts bank = fixtures.newBank(2000, "EGP");
+		fixtures.newFundedCustomer(bank, 500);
+		fixtures.newFundedCustomer(bank, 4500);
+		fixtures.newFundedCustomer(bank, 10000);
+		accounts.openBankAccount(bank.bankId(), AccountType.HQLA_L1);
+
+		BankPosition position = ledger.position(bank.bankId(), egp(1000));
+
+		assertThat(position.sheet()).isEqualTo(ledger.balanceSheet(bank.bankId()));
+		assertThat(position.exposure()).isEqualTo(ledger.depositExposure(bank.bankId(), egp(1000)));
+		assertThat(position.exposure().uninsured()).isEqualTo(egp(12500));
+	}
+
+	@Test
+	void positionOfBankWithoutDepositsHasZeroExposure() {
+		BankAccounts bank = fixtures.newBank(2000, "EGP");
+
+		BankPosition position = ledger.position(bank.bankId(), egp(1000));
+
+		assertThat(position.exposure()).isEqualTo(ledger.depositExposure(bank.bankId(), egp(1000)));
+		assertThat(position.exposure().accounts()).isZero();
+		assertThat(position.sheet()).isEqualTo(ledger.balanceSheet(bank.bankId()));
+	}
+
+	@Test
 	void unknownBankThrowsInvalidEntry() {
 		assertThatThrownBy(() -> ledger.balanceSheet(Long.MAX_VALUE)).isInstanceOf(InvalidEntryException.class);
 		assertThatThrownBy(() -> ledger.depositExposure(Long.MAX_VALUE, egp(1)))
+				.isInstanceOf(InvalidEntryException.class);
+		assertThatThrownBy(() -> ledger.position(Long.MAX_VALUE, egp(1))).isInstanceOf(InvalidEntryException.class);
+	}
+
+	@Test
+	void positionRejectsCapInAnotherCurrency() {
+		BankAccounts bank = fixtures.newBank(2000, "EGP");
+
+		assertThatThrownBy(() -> ledger.position(bank.bankId(), Money.of(1000, "USD")))
 				.isInstanceOf(InvalidEntryException.class);
 	}
 
