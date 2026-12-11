@@ -225,6 +225,12 @@ class DefaultBatchLedgerService implements BatchLedgerService {
         return result;
     }
 
+    @Override
+    @Transactional
+    public void refreshStatistics() {
+        balances.analyzeLedgerTables();
+    }
+
     /** Re-reads the reserve under the lock this transaction already holds. */
     private long reserveOf(long reserveId) {
         AccountBalance reserve = ledger.lockBalances(Set.of(reserveId)).get(reserveId);

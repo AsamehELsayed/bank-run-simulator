@@ -40,10 +40,11 @@ public class AccountRepository {
     }
 
     public Optional<Long> findIdByBankAndType(long bankId, AccountType type) {
-        return jdbc.sql("SELECT id FROM account WHERE bank_id = :bankId AND type = :type"
+        // the type is a literal (an enum name, never user text) so a cached generic plan can still prove the
+        // predicate of the partial index ux_account_bank_singleton instead of scanning every account of the bank
+        return jdbc.sql("SELECT id FROM account WHERE bank_id = :bankId AND type = '" + type.name() + "'"
                         + " ORDER BY shard_no, id LIMIT 1")
                 .param("bankId", bankId)
-                .param("type", type.name())
                 .query(Long.class)
                 .optional();
     }

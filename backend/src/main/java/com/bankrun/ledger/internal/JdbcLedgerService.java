@@ -6,6 +6,7 @@ import com.bankrun.ledger.AccountBalance;
 import com.bankrun.ledger.AccountNotFoundException;
 import com.bankrun.ledger.AccountType;
 import com.bankrun.ledger.BalanceSheet;
+import com.bankrun.ledger.BankPosition;
 import com.bankrun.ledger.DepositExposure;
 import com.bankrun.ledger.DuplicateIdempotencyKeyException;
 import com.bankrun.ledger.InsufficientFundsException;
@@ -173,6 +174,24 @@ class JdbcLedgerService implements LedgerService {
         BalanceRepository.DepositTotals t = balances.depositTotals(bankId, insuranceCap.amountMinor());
         return new DepositExposure(bankId, insuranceCap, new Money(t.total(), currency),
                 new Money(t.insured(), currency), new Money(t.uninsured(), currency), t.accounts());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BankPosition position(long bankId, Money insuranceCap) {
+        Currency currency = currencyOf(bankId);
+        if (insuranceCap == null || insuranceCap.isNegative() || !insuranceCap.currency().equals(currency)) {
+            throw new InvalidEntryException("insurance cap must be non-negative and in " + currency);
+        }
+        Map<AccountType, BalanceRepository.DepositTotals> byType =
+                balances.totalsByType(bankId, insuranceCap.amountMinor());
+        Map<AccountType, Money> totals = new EnumMap<>(AccountType.class);
+        byType.forEach((type, t) -> totals.put(type, new Money(t.total(), currency)));
+        BalanceRepository.DepositTotals d = byType.getOrDefault(AccountType.CUSTOMER_DEPOSIT,
+                new BalanceRepository.DepositTotals(0L, 0L, 0L, 0L));
+        return new BankPosition(new BalanceSheet(bankId, currency, totals),
+                new DepositExposure(bankId, insuranceCap, new Money(d.total(), currency),
+                        new Money(d.insured(), currency), new Money(d.uninsured(), currency), d.accounts()));
     }
 
     private Currency currencyOf(long bankId) {

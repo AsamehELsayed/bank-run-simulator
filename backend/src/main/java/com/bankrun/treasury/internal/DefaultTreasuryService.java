@@ -5,6 +5,7 @@ import com.bankrun.ledger.AccountService;
 import com.bankrun.ledger.AccountType;
 import com.bankrun.ledger.BalanceSheet;
 import com.bankrun.ledger.BankAccounts;
+import com.bankrun.ledger.BankPosition;
 import com.bankrun.ledger.BatchLedgerService;
 import com.bankrun.ledger.DepositExposure;
 import com.bankrun.ledger.DuplicateIdempotencyKeyException;
@@ -350,8 +351,9 @@ class DefaultTreasuryService implements TreasuryService {
     public LiquidityReport liquidity(long bankId) {
         BankTreasuryRow row = treasury.findByBankId(bankId).orElseThrow(() -> new BankNotFoundException(bankId));
         Currency currency = Currency.getInstance(row.currency());
-        BalanceSheet sheet = ledger.balanceSheet(bankId);
-        DepositExposure exposure = ledger.depositExposure(bankId, new Money(row.depositInsuranceCapMinor(), currency));
+        BankPosition position = ledger.position(bankId, new Money(row.depositInsuranceCapMinor(), currency));
+        BalanceSheet sheet = position.sheet();
+        DepositExposure exposure = position.exposure();
 
         long cash = sheet.total(AccountType.CASH_RESERVE).amountMinor();
         long l1 = sheet.total(AccountType.HQLA_L1).amountMinor();

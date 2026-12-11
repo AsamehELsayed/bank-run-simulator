@@ -145,6 +145,37 @@ public class BalanceRepository {
 
     public record DepositTotals(long insured, long uninsured, long total, long accounts) {}
 
+    /**
+     * Per account type of a bank: natural balance sum, and the insured/uninsured split under {@code cap} (only
+     * meaningful for CUSTOMER_DEPOSIT). One scan instead of {@link #sumByType} plus {@link #depositTotals}.
+     */
+    public Map<AccountType, DepositTotals> totalsByType(long bankId, long cap) {
+        Map<AccountType, DepositTotals> result = new EnumMap<>(AccountType.class);
+        jdbc.sql("""
+                        SELECT a.type                                                 AS type,
+                               COALESCE(SUM(LEAST(ab.balance_minor, :cap)), 0)        AS insured,
+                               COALESCE(SUM(GREATEST(ab.balance_minor - :cap, 0)), 0) AS uninsured,
+                               COALESCE(SUM(ab.balance_minor), 0)                     AS total,
+                               COUNT(*)                                               AS accounts
+                          FROM account a JOIN account_balance ab ON ab.account_id = a.id
+                         WHERE a.bank_id = :bank
+                         GROUP BY a.type""")
+                .param("bank", bankId)
+                .param("cap", cap)
+                .query((rs, i) -> {
+                    result.put(AccountType.valueOf(rs.getString("type")), new DepositTotals(rs.getLong("insured"),
+                            rs.getLong("uninsured"), rs.getLong("total"), rs.getLong("accounts")));
+                    return null;
+                })
+                .list();
+        return result;
+    }
+
+    /** ANALYZE of the tables a bulk load fills; ledger_balance_check is always near empty. */
+    public void analyzeLedgerTables() {
+        jdbc.sql("ANALYZE account, account_balance, journal_entry, posting").update();
+    }
+
     private static BalanceRow map(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new BalanceRow(rs.getLong("account_id"), rs.getString("currency"), rs.getInt("normal_sign"),
                 rs.getBoolean("allow_negative"), rs.getLong("balance_minor"));

@@ -32,4 +32,10 @@ public interface LedgerService {
      * readOnly. Per CUSTOMER_DEPOSIT account: insured = LEAST(balance, cap), uninsured = GREATEST(balance - cap, 0).
      */
     DepositExposure depositExposure(long bankId, Money insuranceCap);
+
+    /**
+     * readOnly. {@link #balanceSheet} and {@link #depositExposure} in one pass over the bank's accounts, so the two
+     * always agree and a large bank is scanned once.
+     */
+    BankPosition position(long bankId, Money insuranceCap);
 }
