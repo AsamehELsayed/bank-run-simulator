@@ -21,5 +21,15 @@ export const routes: Routes = [
     title: 'Balance sheet',
     loadComponent: () => import('./bank/balance-sheet').then((m) => m.BalanceSheet),
   },
+  {
+    path: 'experiments',
+    title: 'Experiments',
+    loadComponent: () => import('./experiment/experiment').then((m) => m.ExperimentPage),
+  },
+  {
+    path: 'experiments/:id',
+    title: 'Experiment',
+    loadComponent: () => import('./experiment/experiment').then((m) => m.ExperimentPage),
+  },
   { path: '**', redirectTo: '' },
 ];

@@ -1,5 +1,6 @@
 package com.bankrun.simulation.internal;
 
+import com.bankrun.simulation.internal.persistence.ExperimentRepository;
 import com.bankrun.simulation.internal.persistence.SimRunRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,12 +19,16 @@ public class RunRecovery {
 
     private final SimRunRepository runs;
 
-    RunRecovery(SimRunRepository runs) {
+    private final ExperimentRepository experiments;
+
+    RunRecovery(SimRunRepository runs, ExperimentRepository experiments) {
         this.runs = runs;
+        this.experiments = experiments;
     }
 
     @EventListener(ApplicationReadyEvent.class)
     public void recover() {
+        experiments.abortRunning();
         int aborted = runs.abortPending();
         if (aborted > 0) {
             log.warn("Aborted {} unfinished simulation run(s) after restart", aborted);

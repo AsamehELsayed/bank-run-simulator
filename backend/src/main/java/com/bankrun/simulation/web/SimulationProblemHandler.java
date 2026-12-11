@@ -2,6 +2,7 @@ package com.bankrun.simulation.web;
 
 import com.bankrun.ledger.IdempotencyKeyReusedException;
 import com.bankrun.ledger.InvalidIdempotencyKeyException;
+import com.bankrun.simulation.ExperimentNotFoundException;
 import com.bankrun.simulation.GenerationBankFailedException;
 import com.bankrun.simulation.InvalidScenarioException;
 import com.bankrun.simulation.RunNotFoundException;
@@ -39,6 +40,11 @@ class SimulationProblemHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ScenarioNotFoundException.class)
     ResponseEntity<ProblemDetail> handleScenarioNotFound(ScenarioNotFoundException e) {
         return response(HttpStatus.NOT_FOUND, "scenario-not-found", "No scenario exists with the given id.", new HttpHeaders());
+    }
+
+    @ExceptionHandler(ExperimentNotFoundException.class)
+    ResponseEntity<ProblemDetail> handleExperimentNotFound(ExperimentNotFoundException e) {
+        return response(HttpStatus.NOT_FOUND, "experiment-not-found", "No experiment exists with the given id.", new HttpHeaders());
     }
 
     @ExceptionHandler(RunNotFoundException.class)

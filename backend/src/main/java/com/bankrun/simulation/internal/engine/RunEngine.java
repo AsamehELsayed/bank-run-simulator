@@ -19,6 +19,7 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Currency;
 import java.util.List;
+import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.SplittableRandom;
 import org.slf4j.Logger;
@@ -58,25 +59,33 @@ public class RunEngine {
         this.tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     }
 
-    /** Executes a QUEUED run to its end. A failure marks the run ERROR; ticks already committed stay. */
-    public void execute(long runId) {
+    /** The deposits measured at t=0, before any withdrawal. */
+    public record RunSummary(long uninsuredMinor, long depositsMinor) {}
+
+    /**
+     * Executes a QUEUED run to its end. A failure marks the run ERROR; ticks already committed stay. Empty when the
+     * run was not executed to the end.
+     */
+    public Optional<RunSummary> execute(long runId) {
         try {
-            run(runId);
+            return run(runId);
         } catch (RuntimeException e) {
             log.error("Simulation run {} failed", runId, e);
             tx.executeWithoutResult(s -> runs.markError(runId));
+            return Optional.empty();
         }
     }
 
-    private void run(long runId) {
+    private Optional<RunSummary> run(long runId) {
         Session session = tx.execute(s -> setUp(runId));
         if (session == null) {
-            return; // no longer QUEUED
+            return Optional.empty(); // no longer QUEUED
         }
         for (int t = 0; t < session.clock.ticks() && !session.failed; t++) {
             tick(session, t);
         }
         tx.executeWithoutResult(s -> finish(session));
+        return Optional.of(session.initial);
     }
 
     private Session setUp(long runId) {
@@ -216,6 +225,9 @@ public class RunEngine {
                 s.state.panicShare().toPlainString(), settledTotal - s.lastSnapshotSettled,
                 s.state.settledCount(), s.state.queueLen(), s.gateClosed, r.centralBankFacilityEnabled());
         s.lastSnapshotSettled = settledTotal;
+        if (simTime == 0L) {
+            s.initial = new RunSummary(r.uninsuredDepositsMinor(), r.customerDepositsMinor());
+        }
         s.fingerprint.snapshot(snapshot);
         s.snapshotCount++;
         events.publishEvent(snapshot);
@@ -268,6 +280,7 @@ public class RunEngine {
         String failureReason;
         long lastSnapshotSettled;
         int snapshotCount;
+        RunSummary initial;
 
         Session(SimRunRow row, ScenarioParams params, VirtualClock clock, CreatedBulkBank bank,
                 SplittableRandom arrival, RunState state, SplittableRandom[] customerStreams,

@@ -1,0 +1,92 @@
+<h2>Experiments</h2>
+
+@if (error()) {
+  <p class="error" role="alert">{{ error() }}</p>
+}
+@if (pollError()) {
+  <p class="error" role="alert">{{ pollError() }}</p>
+}
+
+<form class="card setup" (submit)="$event.preventDefault(); start()">
+  <label>
+    Base scenario
+    <select name="scenario" (change)="scenarioId.set(+$any($event.target).value)">
+      @for (s of scenarios(); track s.id) {
+        <option [value]="s.id" [selected]="s.id === scenarioId()">{{ s.name }}</option>
+      }
+    </select>
+  </label>
+  <label>Seeds per cell
+    <input name="seeds" inputmode="numeric" [value]="seeds()" (input)="seeds.set(+$any($event.target).value)" />
+  </label>
+  <label>Customers per run
+    <input name="customers" inputmode="numeric" [value]="customers()"
+           (input)="customers.set(+$any($event.target).value)" />
+  </label>
+  <fieldset>
+    <legend>Deposit insurance caps</legend>
+    @for (c of capChoices; track c) {
+      <label class="check">
+        <input type="checkbox" name="cap" [checked]="caps().includes(c)"
+               (change)="setCap(c, $any($event.target).checked)" />
+        {{ fmt.formatMinor(c, currency()) }}
+      </label>
+    }
+  </fieldset>
+  <fieldset>
+    <legend>Contagion per hour</legend>
+    @for (r of contagionChoices; track r) {
+      <label class="check">
+        <input type="checkbox" name="contagion" [checked]="contagions().includes(r)"
+               (change)="setContagion(r, $any($event.target).checked)" />
+        {{ fmt.formatPercent(r) }}
+      </label>
+    }
+  </fieldset>
+  <button type="submit" [disabled]="!canStart()">{{ submitting() ? 'Starting…' : 'Run experiment' }}</button>
+</form>
+
+@if (experiment(); as e) {
+  <section class="card">
+    <h3>
+      Experiment #{{ e.id }}
+      <span class="chip" [class.warn]="e.status === 'RUNNING'" [class.good]="e.status === 'COMPLETED'"
+            [class.bad]="e.status === 'ERROR' || e.status === 'ABORTED'">{{ e.status }}</span>
+    </h3>
+    <p class="muted">{{ e.completedRuns }} / {{ e.totalRuns }} runs, {{ e.seeds }} seeds per cell,
+      {{ e.customers }} customers</p>
+    <progress [value]="e.completedRuns" [max]="e.totalRuns"></progress>
+    <div class="scroll">
+      <table class="heatmap">
+        <caption>Survival probability by deposit insurance cap (columns) and contagion per hour (rows)</caption>
+        <thead>
+          <tr>
+            <th scope="col">Contagion</th>
+            @for (cap of e.insuranceCapsMinor; track cap) {
+              <th scope="col">
+                {{ fmt.formatMinor(cap, e.currency) }}
+                <small class="muted">uninsured {{ fmt.formatPercent(uninsured(cap)) }}</small>
+              </th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.contagion) {
+            <tr>
+              <th scope="row">{{ fmt.formatPercent(row.contagion) }}</th>
+              @for (c of row.cells; track $index) {
+                @if (c && c.survivalProbability !== null) {
+                  <td [style.--p]="fmt.formatPercent(c.survivalProbability)" [title]="title(c)">
+                    {{ fmt.formatPercent(c.survivalProbability) }}
+                  </td>
+                } @else {
+                  <td class="empty">—</td>
+                }
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

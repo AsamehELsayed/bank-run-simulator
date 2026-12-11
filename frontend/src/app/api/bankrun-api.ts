@@ -2,12 +2,14 @@ import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  ExperimentView,
   Liquidity,
   Problem,
   RunReport,
   RunView,
   Scenario,
   ScenarioParams,
+  StartExperimentRequest,
   StartRunRequest,
   StartRunResponse,
 } from './models';
@@ -45,6 +47,16 @@ export class BankrunApi {
 
   liquidity(bankId: number): Observable<Liquidity> {
     return this.http.get<Liquidity>(`/api/banks/${bankId}/liquidity`);
+  }
+
+  startExperiment(body: StartExperimentRequest, idempotencyKey: string): Observable<ExperimentView> {
+    return this.http.post<ExperimentView>('/api/experiments', body, {
+      headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }),
+    });
+  }
+
+  experiment(experimentId: number): Observable<ExperimentView> {
+    return this.http.get<ExperimentView>(`/api/experiments/${experimentId}`);
   }
 
   streamUrl(runId: number): string {

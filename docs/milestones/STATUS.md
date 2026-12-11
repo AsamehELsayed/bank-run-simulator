@@ -10,4 +10,4 @@
 | M3 | Scenario engine | done (30 s perf target not met) | [M3-plan](M3-plan.md) | [M3 notes](../learning/M3.md) | 2026-12-10 |
 | M4 | Angular dashboard | done | [M4-plan](M4-plan.md) | [M4 notes](../learning/M4.md) | 2026-12-11 |
 | M5 | Load test + optimisation + observability | done | [M5-plan](M5-plan.md) | [M5 notes](../learning/M5.md) | 2026-12-11 |
-| M6 | Experiments + launch | todo | | | |
+| M6 | Experiments + launch | done (post not published, no deploy) | [M6-plan](M6-plan.md) | [M6 notes](../learning/M6.md) | 2026-12-11 |

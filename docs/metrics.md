@@ -37,3 +37,11 @@ Every number here was produced by a command that was actually run. These feed th
 | 2026-12-11 | M5 | Backend tests after review fixes | 371 run, 0 failures, 0 errors, 1 skipped | `./mvnw -q verify` |
 | 2026-12-11 | M5 | Claude token usage up to the review step: first context / median / max; cache read / write / output | 87k / 206k / 240k; 8.43M / 0.24M / 0.07M (46 calls, 0 in subagents) | `python .claude/scripts/token_usage.py` |
 | 2026-12-11 | M5 | Claude token usage at milestone close: first context / median / max; cache read / write / output | 87k / 208k / 266k; 12.52M / 0.49M / 0.10M (71 calls, 7 in subagents) | `python .claude/scripts/token_usage.py` |
+| 2026-12-11 | M6 | Experiment #1: SVB-like, 4 caps x 5 contagion levels x 5 seeds, 2000 customers per run | 100 of 100 runs completed in 144 s (parallelism 4) | `GET /api/experiments/1`; duration from `experiment.finished_at - created_at` |
+| 2026-12-11 | M6 | Experiment #1 survival (of 5 seeds) at contagion 1% / 2% / 3.3% / 5% / 8% per hour: caps 0, 250k and 1M USD (uninsured share 100% / 84.4% / 65.8%) | 5 / 5 / 2 / 0 / 0, same for all three caps | `GET /api/experiments/1` |
+| 2026-12-11 | M6 | Same, every deposit insured (uninsured share 0%) | 5 / 5 / 5 / 5 / 1 | `GET /api/experiments/1` |
+| 2026-12-11 | M6 | Backend tests | 373 run, 0 failures, 0 errors, 1 skipped | `./mvnw -q verify` |
+| 2026-12-11 | M6 | Frontend unit tests | 38 passed in 10 files | `cd frontend && npm test -- --watch=false` |
+| 2026-12-11 | M6 | Backend tests after review fixes (two stale `Tmp*` surefire reports from earlier sessions excluded) | 372 run, 0 failures, 0 errors, 1 skipped | `./mvnw -q verify` |
+| 2026-12-11 | M6 | Frontend unit tests after review fixes | 40 passed in 10 files | `cd frontend && npm test -- --watch=false` |
+| 2026-12-11 | M6 | Claude token usage of the closing session: first context / median / max; cache read / write / output | 88k / 106k / 121k; 1.98M / 0.18M / 0.02M (21 calls, 6 in subagents) | `python .claude/scripts/token_usage.py` |

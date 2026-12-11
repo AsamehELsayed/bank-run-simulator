@@ -199,3 +199,36 @@ export interface Problem {
   status?: number;
   detail?: string;
 }
+
+export interface StartExperimentRequest {
+  scenarioId: number;
+  seeds: number;
+  customers: number;
+  insuranceCapsMinor: number[];
+  contagionPerHour: RateString[];
+}
+
+export type ExperimentStatus = 'RUNNING' | 'COMPLETED' | 'ERROR' | 'ABORTED';
+
+export interface ExperimentCell {
+  capMinor: number;
+  contagionPerHour: RateString;
+  completed: number;
+  survived: number;
+  survivalProbability: RateString | null;
+  uninsuredShare: RateString | null;
+}
+
+export interface ExperimentView {
+  id: number;
+  scenarioId: number;
+  status: ExperimentStatus;
+  totalRuns: number;
+  completedRuns: number;
+  seeds: number;
+  customers: number;
+  currency: string;
+  insuranceCapsMinor: number[];
+  contagionPerHour: RateString[];
+  cells: ExperimentCell[];
+}

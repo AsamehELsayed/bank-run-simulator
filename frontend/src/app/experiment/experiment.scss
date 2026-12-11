@@ -1,0 +1,70 @@
+.setup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+
+  > label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  button {
+    align-self: flex-end;
+  }
+}
+
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+
+  label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+}
+
+input[inputmode],
+select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+progress {
+  width: 100%;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+caption {
+  text-align: left;
+  padding: 8px 0;
+  color: var(--muted);
+}
+
+th small {
+  display: block;
+  font-weight: 400;
+}
+
+// --p is the survival probability formatted by format.ts ("75.00%"): red at 0%, green at 100%
+.heatmap td {
+  text-align: center;
+  font-weight: 600;
+  border: 2px solid var(--panel);
+  background: color-mix(in srgb, color-mix(in srgb, var(--good) var(--p), var(--bad)) 45%, var(--panel));
+}
+
+.heatmap td.empty {
+  background: var(--bg);
+  color: var(--muted);
+}
