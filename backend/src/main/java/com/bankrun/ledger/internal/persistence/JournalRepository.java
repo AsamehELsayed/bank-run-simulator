@@ -97,7 +97,8 @@ public class JournalRepository {
 
     /** Pre-allocates {@code n} entry ids from the identity sequence, ascending (RETURNING order is not guaranteed). */
     public long[] nextEntryIds(int n) {
-        long[] ids = jdbc.sql("SELECT nextval(pg_get_serial_sequence('journal_entry', 'id')) "
+        // the scalar sub-select resolves the sequence once, not once per row
+        long[] ids = jdbc.sql("SELECT nextval((SELECT pg_get_serial_sequence('journal_entry', 'id')::regclass)) "
                         + "FROM generate_series(1, :n)")
                 .param("n", n)
                 .query(Long.class)

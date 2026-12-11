@@ -22,6 +22,10 @@ Every number here was produced by a command that was actually run. These feed th
 | 2026-12-10 | M2 | Invariant 2 (A = L + E) across 10 seeds × 150 random DB ops | 0 violations; 202 waterfall settlements, 2 ILLIQUID + 4 INSOLVENT failures | `BalanceSheetInvariantsTests` → `M2_METRIC invariants_coverage` |
 | 2026-12-10 | M2 | LCR / survival hand vectors Ex1–Ex4 | exact match (e.g. Ex1 LCR 1.538461; Ex2 14 h vs Ex3 720 h with CB on) | `LiquidityCalculatorTests` |
 | 2026-12-10 | M3 | 100k-customer 48 h run, Rumor / SVB-like (target < 30 s: **not met**) | 64324 ms / 83168 ms (1 run each) | `RunPerformanceTests` with `-Dbankrun.perf=true` → `M3_METRIC run_*_100k_ms` |
+| 2026-12-11 | M3 | Same 100k runs after pre-allocating ids with one sequence lookup per batch (target < 30 s: **still not met**). Before, same day, with `auto_explain` on: 65576 / 82546 ms | 61025 ms / 79390 ms (1 run each) | `RunPerformanceTests` with `-Dbankrun.perf=true` |
+| 2026-12-11 | M3 | Rumor setup transaction, per-row database checks: FK triggers on the bulk inserts / deferred balance trigger at COMMIT (before the change) | ≈ 23 s / 12 s | PostgreSQL `auto_explain` with `log_triggers` (temporary, not committed) |
+| 2026-12-11 | M3 | Same 100k runs with set-based ledger checks (V14), 2 runs each (target < 30 s: Rumor met with no margin, SVB-like **not met**) | 29962, 29701 ms / 34015, 34112 ms | `RunPerformanceTests` with `-Dbankrun.perf=true` |
+| 2026-12-11 | M3 | One batch of 20k withdrawals / 1000 HTTP-path withdrawals with V14 (1 `verify` run) | 871 ms / 8995 ms | `M3_METRIC batch_settle_20k_ms`, `M1_METRIC withdrawals_1000_ms` |
 | 2026-12-10 | M3 | Open 100k funded accounts / create a 100k bulk bank | 47058–49093 ms / 38880 ms | `BatchLedgerServiceTests`, `BulkBankTests` |
 | 2026-12-10 | M3 | One batch of 20k withdrawals | 7614–7933 ms | `BatchLedgerServiceTests` → `batch_settle_20k_ms` |
 | 2026-12-10 | M3 | SVB-like, 20k customers, seeds 1–3: outflow at 24 h / failure | 0.2866, 0.2745, 0.2878 / sim hours 32.3, 44.7, 46.2 (INSOLVENT) | `ScenarioCalibrationTests` → `calib_SVB_LIKE_*` |

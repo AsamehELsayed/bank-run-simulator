@@ -206,6 +206,55 @@ class LedgerSchemaTests {
 				.satisfies(e -> assertThat(sqlState(e)).isEqualTo(FK_VIOLATION));
 	}
 
+	// ---------------------------------------------------------------- set-based backstops (V14)
+
+	@Test
+	void oneUnbalancedEntryInABulkStatementFailsAtCommit() {
+		long bank = newBank("EGP");
+		long a = newAccount(bank, "CASH_RESERVE", "EGP");
+		long b = newAccount(bank, "EQUITY", "EGP");
+
+		assertThatThrownBy(() -> tx.executeWithoutResult(s -> {
+			long good = newEntry(bank);
+			long bad = newEntry(bank);
+			jdbc.update("INSERT INTO posting (entry_id, account_id, amount_minor, currency) VALUES "
+					+ "(?, ?, 10, 'EGP'), (?, ?, -10, 'EGP'), (?, ?, 10, 'EGP'), (?, ?, -9, 'EGP')",
+					good, a, good, b, bad, a, bad, b);
+		})).satisfies(e -> assertThat(sqlState(e)).isEqualTo(INVALID_ENTRY));
+		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ledger_balance_check", Long.class)).isZero();
+	}
+
+	@Test
+	void rowsPointingAtMissingParentsFail() {
+		long bank = newBank("EGP");
+		long a = newAccount(bank, "CASH_RESERVE", "EGP");
+
+		assertThatThrownBy(() -> newPosting(-1, a, 10, "EGP"))
+				.satisfies(e -> assertThat(sqlState(e)).isEqualTo(FK_VIOLATION));
+		assertThatThrownBy(() -> tx.executeWithoutResult(s -> newPosting(newEntry(bank), -1, 10, "EGP")))
+				.satisfies(e -> assertThat(sqlState(e)).isEqualTo(FK_VIOLATION));
+		assertThatThrownBy(() -> newEntry(-1))
+				.satisfies(e -> assertThat(sqlState(e)).isEqualTo(FK_VIOLATION));
+		assertThatThrownBy(() -> newAccount(-1, "EQUITY", "EGP"))
+				.satisfies(e -> assertThat(sqlState(e)).isEqualTo(FK_VIOLATION));
+	}
+
+	@Test
+	void referencedParentsCannotBeRemovedOrRekeyed() {
+		long bank = newBank("EGP");
+		long account = newAccount(bank, "CASH_RESERVE", "EGP");
+		insertBalance(account, "EGP", 1, false);
+
+		for (String sql : new String[] { "DELETE FROM account WHERE id = " + account,
+				"UPDATE account SET currency = 'USD' WHERE id = " + account,
+				"DELETE FROM bank WHERE id = " + bank,
+				"UPDATE account_balance SET currency = 'USD' WHERE account_id = " + account,
+				"TRUNCATE account CASCADE", "TRUNCATE bank CASCADE" }) {
+			assertThatThrownBy(() -> jdbc.execute(sql)).as(sql)
+					.satisfies(e -> assertThat(sqlState(e)).isIn(FK_VIOLATION, APPEND_ONLY));
+		}
+	}
+
 	// ---------------------------------------------------------------- idempotency keys
 
 	@Test
