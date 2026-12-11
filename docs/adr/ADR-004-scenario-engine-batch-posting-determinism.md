@@ -23,4 +23,6 @@ The economic run must push up to 100k customers through the same ledger as the H
 
 ## Consequences
 - **The 30 s budget for 100k customers is not met**: 64 s (Rumor) and 83 s (SVB-like) on the dev laptop, see `docs/metrics.md`. Opening 100k accounts alone takes about 39-49 s, mostly database writes and the deferred trigger. Open.
+- Profiled 2026-12-11: in the setup transaction the per-row FK checks cost about 23 s and the deferred balance trigger about 12 s (Rumor). A one-line id pre-allocation fix brought the runs to 61 s and 79 s. 
+- Trial in `V14__set_based_ledger_checks.sql` (2026-12-11): the balance rule is checked once per insert statement, still at commit, through the `ledger_balance_check` queue; the FKs on `posting`, `journal_entry`, `account`, `account_balance` and `sim_customer` are replaced by statement-level checks plus triggers that forbid removing or re-keying the parents. Result: about 30 s (Rumor) and 34 s (SVB-like). Costs: custom triggers instead of declarative FKs, and one queue insert and delete per statement on the one-by-one HTTP path (the M5 load test has not been re-run).
 - Run execution and recovery assume a single node.

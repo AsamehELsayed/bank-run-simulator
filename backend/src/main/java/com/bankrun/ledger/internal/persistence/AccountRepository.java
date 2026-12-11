@@ -96,7 +96,9 @@ public class AccountRepository {
 
     /** Pre-allocates {@code n} account ids from the identity sequence, ascending. */
     public long[] nextAccountIds(int n) {
-        long[] ids = jdbc.sql("SELECT nextval(pg_get_serial_sequence('account', 'id')) FROM generate_series(1, :n)")
+        // the scalar sub-select resolves the sequence once, not once per row
+        long[] ids = jdbc.sql("SELECT nextval((SELECT pg_get_serial_sequence('account', 'id')::regclass)) "
+                        + "FROM generate_series(1, :n)")
                 .param("n", n)
                 .query(Long.class)
                 .list().stream().mapToLong(Long::longValue).toArray();
